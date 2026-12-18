@@ -7,14 +7,53 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum UserRole { STUDENT ADMIN EDITOR }
-enum AnswerType { INTEGER DECIMAL STRING DIGIT_SEQUENCE NUMBER_SET MULTIPLE_CHOICE LONG_TEXT }
-enum TaskStatus { DRAFT PUBLISHED FLAGGED ARCHIVED }
-enum SessionMode { STOPWATCH LIMIT NONE }
-enum SessionStatus { ACTIVE FINISHED EXPIRED }
-enum SessionTaskState { NOT_OPENED OPENED ANSWERED }
-enum ReportStatus { OPEN REVIEWING RESOLVED REJECTED }
-enum AttemptStatus { CORRECT INCORRECT UNANSWERED SELF_ASSESSED }
+enum UserRole {
+  STUDENT
+  ADMIN
+  EDITOR
+}
+enum AnswerType {
+  INTEGER
+  DECIMAL
+  STRING
+  DIGIT_SEQUENCE
+  NUMBER_SET
+  MULTIPLE_CHOICE
+  LONG_TEXT
+}
+enum TaskStatus {
+  DRAFT
+  PUBLISHED
+  FLAGGED
+  ARCHIVED
+}
+enum SessionMode {
+  STOPWATCH
+  LIMIT
+  NONE
+}
+enum SessionStatus {
+  ACTIVE
+  FINISHED
+  EXPIRED
+}
+enum SessionTaskState {
+  NOT_OPENED
+  OPENED
+  ANSWERED
+}
+enum ReportStatus {
+  OPEN
+  REVIEWING
+  RESOLVED
+  REJECTED
+}
+enum AttemptStatus {
+  CORRECT
+  INCORRECT
+  UNANSWERED
+  SELF_ASSESSED
+}
 
 model User {
   id String @id @default(uuid()) @db.Uuid
