@@ -1,0 +1,201 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole { STUDENT ADMIN EDITOR }
+enum AnswerType { INTEGER DECIMAL STRING DIGIT_SEQUENCE NUMBER_SET MULTIPLE_CHOICE LONG_TEXT }
+enum TaskStatus { DRAFT PUBLISHED FLAGGED ARCHIVED }
+enum SessionMode { STOPWATCH LIMIT NONE }
+enum SessionStatus { ACTIVE FINISHED EXPIRED }
+enum SessionTaskState { NOT_OPENED OPENED ANSWERED }
+enum ReportStatus { OPEN REVIEWING RESOLVED REJECTED }
+enum AttemptStatus { CORRECT INCORRECT UNANSWERED SELF_ASSESSED }
+
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  email String? @unique
+  passwordHash String?
+  role UserRole @default(STUDENT)
+  isGuest Boolean @default(true)
+  emailVerified DateTime?
+  convertedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sessions PracticeSession[]
+  reports TaskReport[]
+  favorites Favorite[]
+  auditLogs AuditLog[] @relation("AuditActor")
+  @@index([isGuest, createdAt])
+}
+
+model Subject {
+  id String @id @default(uuid()) @db.Uuid
+  slug String @unique
+  name String
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  taskNumbers TaskNumber[]
+  tasks Task[]
+  sessions PracticeSession[]
+}
+
+model TaskNumber {
+  id String @id @default(uuid()) @db.Uuid
+  subjectId String @db.Uuid
+  number Int
+  title String
+  topic String?
+  maxScore Int @default(1)
+  answerType AnswerType
+  isPartTwo Boolean @default(false)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  tasks Task[]
+  @@unique([subjectId, number])
+  @@index([subjectId])
+}
+
+model Source {
+  id String @id @default(uuid()) @db.Uuid
+  slug String @unique
+  name String
+  description String?
+  url String?
+  license String?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  tasks Task[]
+}
+
+model Task {
+  id String @id @default(uuid()) @db.Uuid
+  subjectId String @db.Uuid
+  taskNumberId String @db.Uuid
+  sourceId String @db.Uuid
+  externalId String?
+  year Int?
+  variantInfo String?
+  statementMarkdown String
+  statementImages Json @default("[]")
+  attachments Json @default("[]")
+  answerType AnswerType
+  difficulty Int @default(2)
+  topics String[] @default([])
+  contentHash String
+  status TaskStatus @default(DRAFT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  taskNumber TaskNumber @relation(fields: [taskNumberId], references: [id], onDelete: Restrict)
+  source Source @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  answerKey TaskAnswerKey?
+  sessionTasks SessionTask[]
+  reports TaskReport[]
+  favorites Favorite[]
+  @@unique([sourceId, externalId])
+  @@index([subjectId, status, taskNumberId])
+  @@index([sourceId, status])
+  @@index([contentHash])
+}
+
+model TaskAnswerKey {
+  id String @id @default(uuid()) @db.Uuid
+  taskId String @unique @db.Uuid
+  correctAnswer Json
+  acceptedAnswers Json @default("[]")
+  solutionMarkdown String
+  solutionImages Json @default("[]")
+  updatedAt DateTime @updatedAt
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+model PracticeSession {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  subjectId String @db.Uuid
+  config Json
+  mode SessionMode
+  timeLimitSeconds Int?
+  startedAt DateTime @default(now())
+  endedAt DateTime?
+  status SessionStatus @default(ACTIVE)
+  totalScore Int?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  sessionTasks SessionTask[]
+  @@index([userId, createdAt])
+  @@index([status, startedAt])
+}
+
+model SessionTask {
+  id String @id @default(uuid()) @db.Uuid
+  sessionId String @db.Uuid
+  taskId String @db.Uuid
+  position Int
+  state SessionTaskState @default(NOT_OPENED)
+  openedAt DateTime?
+  timeSpentSeconds Int @default(0)
+  markedForReview Boolean @default(false)
+  session PracticeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  task Task @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  attempts Attempt[]
+  @@unique([sessionId, position])
+  @@unique([sessionId, taskId])
+  @@index([sessionId, state])
+}
+
+model Attempt {
+  id String @id @default(uuid()) @db.Uuid
+  sessionTaskId String @db.Uuid
+  userAnswer Json?
+  status AttemptStatus @default(UNANSWERED)
+  isCorrect Boolean?
+  score Int?
+  answeredAt DateTime?
+  createdAt DateTime @default(now())
+  sessionTask SessionTask @relation(fields: [sessionTaskId], references: [id], onDelete: Cascade)
+  @@index([sessionTaskId, createdAt])
+}
+
+model TaskReport {
+  id String @id @default(uuid()) @db.Uuid
+  taskId String @db.Uuid
+  userId String @db.Uuid
+  reason String
+  comment String?
+  status ReportStatus @default(OPEN)
+  createdAt DateTime @default(now())
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([taskId, status])
+  @@index([userId, createdAt])
+}
+
+model Favorite {
+  id String @id @default(uuid()) @db.Uuid
+  taskId String @db.Uuid
+  userId String @db.Uuid
+  createdAt DateTime @default(now())
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, taskId])
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id String @id @default(uuid()) @db.Uuid
+  actorId String? @db.Uuid
+  action String
+  entityType String
+  entityId String?
+  metadata Json?
+  createdAt DateTime @default(now())
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+}
