@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ege-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ege
+      POSTGRES_PASSWORD: ege_local_dev_change_me
+      POSTGRES_DB: ege_platform
+    ports:
+      - "5432:5432"
+    volumes:
+      - ege_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ege -d ege_platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  ege_pgdata:
