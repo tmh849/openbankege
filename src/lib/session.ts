@@ -68,7 +68,7 @@ export async function sessionView(userId:string,input:Action){
       if(!expired && !paused){
         for(const edit of input.edits){
           const row=byId.get(edit.id)!;
-          const data={userAnswer:edit.answer,answeredAt:edit.answer.trim()?now:null};
+          const data={userAnswer:edit.answer,answeredAt:edit.answer?now:null};
           const previous=row.attempts[0];
           if(previous)await db.attempt.update({where:{id:previous.id},data});
           else await db.attempt.create({data:{sessionTaskId:row.id,...data}});

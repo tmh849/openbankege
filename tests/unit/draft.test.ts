@@ -1,0 +1,11 @@
+import {test,expect} from "vitest";
+import {randomUUID} from "node:crypto";
+import {cleanAnswer,actionSchemaClient} from "../../src/lib/draft";
+
+test("ответ остаётся однострочным, сервер отклоняет запрещённые символы",()=>{
+  const valid=(answer:string)=>actionSchemaClient.safeParse([{id:randomUUID(),answer,marked:false}]).success;
+  expect(cleanAnswer("Ё A\r\nя1,2.3+_@✅")).toBe("ЁAя1,23");
+  expect(valid("ЁAя1,23")).toBe(true);
+  expect(valid("")).toBe(true);
+  for(const sample of ["-1","1.5","a b","a\nb","a\tb","_","✅"]) expect(valid(sample)).toBe(false);
+});

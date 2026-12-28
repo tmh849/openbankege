@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {Button} from "@/components/ui/button";
 import type {Action,View} from "@/lib/session";
-import {actionSchemaClient} from "@/lib/draft";
+import {actionSchemaClient,cleanAnswer} from "@/lib/draft";
 
 type Edits=Record<string,Action["edits"][number]>;
 function clock(ms:number){
@@ -16,6 +16,8 @@ export function Runner({initial}:{initial:View}){
   const [draft,setDraft]=useState<Edits>({});
   const [message,setMessage]=useState("");
   const [tick,setTick]=useState(0);
+  const [review,setReview]=useState(false);
+  const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
   const start=useRef(0),dirty=useRef<Edits>({}),queue=useRef(Promise.resolve());
   const key="practice:"+initial.id;
@@ -28,26 +30,33 @@ export function Runner({initial}:{initial:View}){
   }
   function send(action:Action["action"]="sync",target?:number){
     if(action!=="sync")setBusy(true);
+    if(target)setMessage("Сохраняем…");
     queue.current=queue.current.then(async()=>{
       const snapshot=Object.values(dirty.current);
       try{
         const response=await fetch("/api/practice/session",{method:"POST",headers:{"Content-Type":"application/json"},
           body:JSON.stringify({id:initial.id,action,position:target,edits:snapshot}),signal:AbortSignal.timeout(10000)});
-        if(!response.ok)throw Error();
+        if(!response.ok){
+          setMessage(response.status===401?"Гостевой вход истёк. Ответ не сохранён.":response.status===400?"Проверь символы в ответе.":"Сервер не подтвердил сохранение. Попробуй ещё раз.");
+          return;
+        }
         const data:View=await response.json();
-        if(!data.paused||action==="pause"){
+        const acknowledged=snapshot.every(e=>data.tasks.some(t=>t.id===e.id && t.answer===e.answer && t.marked===e.marked));
+        if(acknowledged){
           for(const e of snapshot)if(dirty.current[e.id]===e)delete dirty.current[e.id];
           persist();
         }
         setDraft({...dirty.current});
         start.current=performance.now();setTick(0);setView(data);
-        setMessage(Object.keys(dirty.current).length?"Сохраняем…":"Сохранено");
+        if(!acknowledged)setMessage("Сервер не подтвердил сохранение.");
+        else if(Object.keys(dirty.current).length)setMessage("Сохраняем…");
+        else if(snapshot.length || target)setMessage("Сохранено");
       }catch{setMessage("Нет связи с сервером. Повторим сохранение при подключении.")}
       finally{if(action!=="sync")setBusy(false)}
     });
   }
   useEffect(()=>{
-    if(initial.status!=="ACTIVE")return;
+    if(done)return;
     start.current=performance.now();
     try{
       const cached=actionSchemaClient.safeParse(JSON.parse(localStorage.getItem(key)??"[]"));
@@ -79,24 +88,40 @@ export function Runner({initial}:{initial:View}){
     clearTimeout(debounce.current);debounce.current=setTimeout(()=>send(),500);
   }
   function move(n:number){
-    clearTimeout(debounce.current);setPosition(n);send("sync",n);
+    clearTimeout(debounce.current);setNotice("");setReview(false);setPosition(n);send("sync",n);
+  }
+  function save(){
+    if(locked)return;
+    clearTimeout(debounce.current);
+    const answer=cleanAnswer(edit.answer);
+    if(!answer&&!task.answer&&!draft[task.id])return;
+    dirty.current[task.id]={id:task.id,answer,marked:false};
+    persist();setDraft({...dirty.current});setMessage("Сохраняем…");
+    send();
+  }
+  function skip(){
+    if(locked)return;
+    change("",true);
+    clearTimeout(debounce.current);
+    if(position<view.tasks.length)move(position+1);
+    else {setReview(true);send();}
   }
   if(done)return <section className="space-y-5">
     <h1 className="text-2xl font-semibold">{view.status==="EXPIRED"?"Время вышло":"Тренировка завершена"}</h1>
     <p>{view.subject} · {clock(view.elapsed)} · Ответов {view.tasks.filter(t=>t.answer.trim()).length} из {view.tasks.length}</p>
     {view.tasks.map(t=><article key={t.id} className="panel space-y-3 p-5">
       <h2 className="font-semibold">{t.position}. Задание №{t.number} · {clock(t.spent*1000)}</h2>
-      <p className="whitespace-pre-wrap">{t.statement}</p>
-      <p>Твой ответ — {t.answer.trim()||"нет ответа"}</p>
+      <p className="whitespace-pre-wrap break-all">{t.statement}</p>
+      <p className="break-all">Твой ответ — {t.answer.trim()||"нет ответа"}</p>
       <p className="font-semibold">Правильный ответ — {view.solutions?.[t.id]?.answer}</p>
-      <p className="whitespace-pre-wrap">{view.solutions?.[t.id]?.solution}</p>
+      <p className="whitespace-pre-wrap break-all">{view.solutions?.[t.id]?.solution}</p>
       <small>{[t.source,t.year,t.variant].filter(Boolean).join(" · ")}</small>
     </article>)}
     <Button asChild><Link href="/practice">Новая тренировка</Link></Button>
   </section>;
   return <section className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-xl font-semibold">Задача {position} из {view.tasks.length}</h1>
+      <h1 className="text-xl font-semibold">{review?"Обзор тренировки":`Задача ${position} из ${view.tasks.length}`}</h1>
       {view.mode!=="NONE"&&<strong className="text-xl tabular-nums">{clock(remaining??(view.elapsed+(view.paused?0:tick)))}</strong>}
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -106,22 +131,38 @@ export function Runner({initial}:{initial:View}){
     {view.paused?<p>Секундомер на паузе</p>:<>
       <nav aria-label="Задачи" className="flex flex-wrap gap-2">{view.tasks.map(t=>{
         const item=draft[t.id]??t;
-        return <button key={t.id} disabled={locked} aria-current={position===t.position?"step":undefined}
+        return <button key={t.id} disabled={locked} title={item.marked?"Пропущено":item.answer?"Есть ответ":"Без ответа"} aria-current={!review&&position===t.position?"step":undefined}
           className={"size-11 rounded-lg border "+(position===t.position?"ring-2 ring-blue-600 ":"")+(item.marked?"bg-amber-100":item.answer.trim()?"bg-green-100":t.opened?"bg-blue-100":"bg-white")}
-          onClick={()=>move(t.position)}>{t.position}{item.marked?" ⚑":""}</button>
+          onClick={()=>move(t.position)}>{t.position}</button>
       })}</nav>
+      {review?<article className="panel space-y-3 p-5">
+        <h2 className="font-semibold">Без ответа — {view.tasks.filter(t=>!(draft[t.id]??t).answer).length}</h2>
+        <p>Выбери номер выше, чтобы вернуться к задаче, или заверши тренировку. Пропущенные задачи выделены жёлтым.</p>
+      </article>:<>
       <article className="panel space-y-5 p-5">
         <p className="muted text-sm">№{task.number} · {task.source}</p>
         <p className="whitespace-pre-wrap text-lg">{task.statement}</p>
-        <label className="block">Твой ответ
-          <textarea key={task.id} className="mt-2 block w-full rounded-lg border p-3 text-base" disabled={locked} maxLength={8000}
-            rows={task.type==="LONG_TEXT"?6:2} inputMode={["INTEGER","DECIMAL"].includes(task.type)?"decimal":"text"}
-            value={edit.answer} onChange={e=>change(e.target.value,edit.marked)}/>
-        </label>
-        <label className="flex items-center gap-2"><input type="checkbox" disabled={locked} checked={edit.marked} onChange={e=>change(edit.answer,e.target.checked)}/>Вернуться позже</label>
+        <form className="space-y-3" onSubmit={e=>{e.preventDefault();save()}}>
+          <label htmlFor="answer" className="block">Твой ответ</label>
+          <input key={task.id} id="answer" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false}
+            className="block w-full rounded-lg border p-3 text-base" disabled={locked} maxLength={8000}
+            aria-describedby="answer-format" value={edit.answer}
+            onChange={e=>{
+              const raw=e.currentTarget.value;
+              const answer=cleanAnswer(raw);
+              setNotice(raw===answer?"":"Недопустимые символы удалены. ");
+              if(answer!==edit.answer)change(answer,false);
+            }}/>
+          <p id="answer-format" className="muted text-sm">{notice}Только буквы, цифры и запятые без пробелов.</p>
+          <div className="flex flex-wrap justify-between gap-2">
+            <Button type="button" variant="outline" disabled={locked} onClick={skip}>Пропустить</Button>
+            <Button type="submit" disabled={locked||(!edit.answer&&!task.answer&&!draft[task.id])}>Сохранить</Button>
+          </div>
+          {edit.answer&&<small className="muted block">«Пропустить» удалит ответ на эту задачу.</small>}
+        </form>
       </article>
       <div className="flex justify-between"><Button variant="outline" disabled={locked||position===1} onClick={()=>move(position-1)}>Назад</Button>
-        <Button disabled={locked||position===view.tasks.length} onClick={()=>move(position+1)}>Далее</Button></div>
+        <Button disabled={locked||position===view.tasks.length} onClick={()=>move(position+1)}>Далее</Button></div></>}
     </>}
     <p role="status">{remaining!==null&&remaining<=0?"Время вышло. Завершаем…":message}</p>
   </section>;
