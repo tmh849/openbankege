@@ -1,3 +1,4 @@
+import {matches} from "./grade";
 import { randomInt } from "node:crypto";
 import {actionSchemaClient} from "./draft";
 import { z } from "zod";
@@ -51,7 +52,7 @@ export async function sessionView(userId:string,input:Action){
       subject:{select:{name:true}},pauses:true,
       sessionTasks:{orderBy:{position:"asc"},include:{
         attempts:{orderBy:{createdAt:"desc"},take:1,select:{id:true,userAnswer:true}},
-        task:{select:{statementMarkdown:true,answerType:true,taskNumber:{select:{number:true}},source:{select:{name:true}},year:true,variantInfo:true}}
+        task:{select:{statementMarkdown:true,answerType:true,taskNumber:{select:{number:true,maxScore:true}},source:{select:{name:true}},year:true,variantInfo:true}}
       }}
     }});
     const now=new Date(), rows=s.sessionTasks;
@@ -64,19 +65,25 @@ export async function sessionView(userId:string,input:Action){
     const target=input.position?rows[input.position-1]:current;
     const byId=new Map(rows.map(r=>[r.id,r]));
     if(!target||input.edits.some(e=>!byId.has(e.id)))return null;
-    if(s.status==="ACTIVE"){
+    const config=(s.config??{}) as Record<string,import("@prisma/client").Prisma.InputJsonValue>;
+    const confirmed=new Set(z.array(z.string()).catch([]).parse(config.confirmedIds));
+    const wasActive=s.status==="ACTIVE";
+    if(wasActive){
       if(!expired && !paused){
         for(const edit of input.edits){
           const row=byId.get(edit.id)!;
           const data={userAnswer:edit.answer,answeredAt:edit.answer?now:null};
           const previous=row.attempts[0];
-          if(previous)await db.attempt.update({where:{id:previous.id},data});
-          else await db.attempt.create({data:{sessionTaskId:row.id,...data}});
-          row.attempts=[{id:previous?.id??"",userAnswer:edit.answer}];
+          if(edit.confirmed && edit.answer)confirmed.add(row.id);
+          else confirmed.delete(row.id);
+          const saved=previous?await db.attempt.update({where:{id:previous.id},data})
+          :await db.attempt.create({data:{sessionTaskId:row.id,...data}});
+          row.attempts=[{id:saved.id,userAnswer:edit.answer}];
           row.state=edit.answer.trim()?"ANSWERED":"OPENED";
           row.markedForReview=edit.marked;
           await db.sessionTask.update({where:{id:row.id},data:{state:row.state,markedForReview:edit.marked}});
         }
+        if(input.edits.length)await db.practiceSession.update({where:{id:s.id},data:{config:{...config,confirmedIds:[...confirmed]}}});
       }
       const ending=expired||input.action==="finish";
       const stopping=input.action==="pause"&&s.mode==="STOPWATCH";
@@ -108,16 +115,26 @@ export async function sessionView(userId:string,input:Action){
     const elapsed=Math.max(0,end-+s.startedAt-s.pauses.reduce((sum,p)=>sum+ +(p.resumedAt??now)- +p.pausedAt,0));
     const tasks=rows.map(r=>({id:r.id,position:r.position,number:r.task.taskNumber.number,
       statement:r.task.statementMarkdown,type:r.task.answerType,source:r.task.source.name,year:r.task.year,variant:r.task.variantInfo,
-      marked:r.markedForReview,opened:r.state!=="NOT_OPENED",answer:String(r.attempts[0]?.userAnswer??""),spent:r.timeSpentSeconds}));
-    const solutions:Record<string,{answer:string;solution:string}>={};
+      confirmed:confirmed.has(r.id),maxScore:r.task.taskNumber.maxScore,marked:r.markedForReview,opened:r.state!=="NOT_OPENED",answer:String(r.attempts[0]?.userAnswer??""),spent:r.timeSpentSeconds}));
+    const solutions:Record<string,{answer:string;solution:string;correct:boolean|null;score:number}>={};
     if(s.status==="FINISHED"||s.status==="EXPIRED"){
       const keys=await db.taskAnswerKey.findMany({where:{taskId:{in:rows.map(r=>r.taskId)}},
-        select:{taskId:true,correctAnswer:true,solutionMarkdown:true}});
+        select:{taskId:true,correctAnswer:true,acceptedAnswers:true,solutionMarkdown:true}});
       const index=new Map(keys.map(k=>[k.taskId,k]));
+      let totalScore=0;
       for(const row of rows){
         const key=index.get(row.taskId);
-        if(key)solutions[row.id]={answer:String(key.correctAnswer),solution:key.solutionMarkdown};
+        const attempt=row.attempts[0];
+        const answer=String(attempt?.userAnswer??"");
+        const correct=matches(row.task.answerType,answer,key?.correctAnswer,key?.acceptedAnswers);
+        const score=correct?row.task.taskNumber.maxScore:0;
+        totalScore+=score;
+        solutions[row.id]={answer:String(key?.correctAnswer??"Нет эталона"),solution:key?.solutionMarkdown??"Разбор пока недоступен",correct,score};
+        if(wasActive && attempt && correct!==null){
+          await db.attempt.update({where:{id:attempt.id},data:{isCorrect:correct,score,status:correct?"CORRECT":"INCORRECT"}});
+        }
       }
+      if(wasActive)await db.practiceSession.update({where:{id:s.id},data:{totalScore}});
     }
     return {id:s.id,subject:s.subject.name,mode:s.mode,status:s.status,elapsed,paused,deadline,now:+now,
       current:current.position,tasks,...(s.status==="ACTIVE"?{}:{solutions})};

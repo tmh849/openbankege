@@ -8,4 +8,5 @@ export const actionSchemaClient=z.array(z.strictObject({
   id:z.uuid(),
   answer:z.string().max(8000).refine(value=>cleanAnswer(value)===value),
   marked:z.boolean(),
+  confirmed:z.boolean().optional(),
 })).max(500);

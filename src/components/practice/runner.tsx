@@ -16,7 +16,7 @@ export function Runner({initial}:{initial:View}){
   const [draft,setDraft]=useState<Edits>({});
   const [message,setMessage]=useState("");
   const [tick,setTick]=useState(0);
-  const [review,setReview]=useState(false);
+  const [editing,setEditing]=useState(false);
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
   const start=useRef(0),dirty=useRef<Edits>({}),queue=useRef(Promise.resolve());
@@ -41,7 +41,7 @@ export function Runner({initial}:{initial:View}){
           return;
         }
         const data:View=await response.json();
-        const acknowledged=snapshot.every(e=>data.tasks.some(t=>t.id===e.id && t.answer===e.answer && t.marked===e.marked));
+        const acknowledged=snapshot.every(e=>data.tasks.some(t=>t.id===e.id && t.answer===e.answer && t.marked===e.marked && t.confirmed===!!e.confirmed));
         if(acknowledged){
           for(const e of snapshot)if(dirty.current[e.id]===e)delete dirty.current[e.id];
           persist();
@@ -82,20 +82,22 @@ export function Runner({initial}:{initial:View}){
   useEffect(()=>()=>clearTimeout(debounce.current),[]);
   const task=view.tasks[position-1];
   const edit=draft[task.id]??task;
+  const saved=task.confirmed&&!draft[task.id]&&!editing;
   function change(answer:string,marked:boolean){
     dirty.current[task.id]={id:task.id,answer,marked};
     persist();setDraft({...dirty.current});setMessage("Сохраняем…");
     clearTimeout(debounce.current);debounce.current=setTimeout(()=>send(),500);
   }
   function move(n:number){
-    clearTimeout(debounce.current);setNotice("");setReview(false);setPosition(n);send("sync",n);
+    clearTimeout(debounce.current);setNotice("");setEditing(false);setPosition(n);send("sync",n);
   }
   function save(){
-    if(locked)return;
+    if(locked||saved)return;
+    setEditing(false);
     clearTimeout(debounce.current);
     const answer=cleanAnswer(edit.answer);
     if(!answer&&!task.answer&&!draft[task.id])return;
-    dirty.current[task.id]={id:task.id,answer,marked:false};
+    dirty.current[task.id]={id:task.id,answer,marked:false,confirmed:!!answer};
     persist();setDraft({...dirty.current});setMessage("Сохраняем…");
     send();
   }
@@ -104,48 +106,37 @@ export function Runner({initial}:{initial:View}){
     change("",true);
     clearTimeout(debounce.current);
     if(position<view.tasks.length)move(position+1);
-    else {setReview(true);send();}
+    else {setEditing(false);send();}
   }
-  if(done)return <section className="space-y-5">
-    <h1 className="text-2xl font-semibold">{view.status==="EXPIRED"?"Время вышло":"Тренировка завершена"}</h1>
-    <p>{view.subject} · {clock(view.elapsed)} · Ответов {view.tasks.filter(t=>t.answer.trim()).length} из {view.tasks.length}</p>
-    {view.tasks.map(t=><article key={t.id} className="panel space-y-3 p-5">
-      <h2 className="font-semibold">{t.position}. Задание №{t.number} · {clock(t.spent*1000)}</h2>
-      <p className="whitespace-pre-wrap break-all">{t.statement}</p>
-      <p className="break-all">Твой ответ — {t.answer.trim()||"нет ответа"}</p>
-      <p className="font-semibold">Правильный ответ — {view.solutions?.[t.id]?.answer}</p>
-      <p className="whitespace-pre-wrap break-all">{view.solutions?.[t.id]?.solution}</p>
-      <small>{[t.source,t.year,t.variant].filter(Boolean).join(" · ")}</small>
-    </article>)}
-    <Button asChild><Link href="/practice">Новая тренировка</Link></Button>
-  </section>;
+  function finish(){
+    const missing=view.tasks.filter(t=>!(draft[t.id]??t).answer.trim()).map(t=>t.position);
+    if(missing.length&&!confirm("Не все задачи решены. Без ответа — № "+missing.join(", ")+".\nЗавершить тренировку?"))return;
+    clearTimeout(debounce.current);
+    send("finish");
+  }
+  if(done)return <Results view={view}/>;
   return <section className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-xl font-semibold">{review?"Обзор тренировки":`Задача ${position} из ${view.tasks.length}`}</h1>
+      <h1 className="text-xl font-semibold">Задача {position} из {view.tasks.length}</h1>
       {view.mode!=="NONE"&&<strong className="text-xl tabular-nums">{clock(remaining??(view.elapsed+(view.paused?0:tick)))}</strong>}
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2">
       {view.mode==="STOPWATCH"&&<Button disabled={busy} variant="outline" onClick={()=>send(view.paused?"resume":"pause")}>{view.paused?"Продолжить":"Пауза"}</Button>}
-      <Button variant="outline" disabled={busy} onClick={()=>{if(confirm("Завершить тренировку и открыть разборы?"))send("finish")}}>Завершить</Button>
     </div>
     {view.paused?<p>Секундомер на паузе</p>:<>
       <nav aria-label="Задачи" className="flex flex-wrap gap-2">{view.tasks.map(t=>{
         const item=draft[t.id]??t;
-        return <button key={t.id} disabled={locked} title={item.marked?"Пропущено":item.answer?"Есть ответ":"Без ответа"} aria-current={!review&&position===t.position?"step":undefined}
-          className={"size-11 rounded-lg border "+(position===t.position?"ring-2 ring-blue-600 ":"")+(item.marked?"bg-amber-100":item.answer.trim()?"bg-green-100":t.opened?"bg-blue-100":"bg-white")}
+        return <button key={t.id} disabled={locked} title={item.marked?"Пропущено":item.answer?"Есть ответ":"Без ответа"} aria-current={position===t.position?"step":undefined}
+          className={"size-11 rounded-lg border "+(position===t.position?"ring-2 ring-blue-600 ":"")+(item.marked?"bg-amber-100":item.answer.trim()?"bg-sky-100":t.opened?"bg-slate-100":"bg-white")}
           onClick={()=>move(t.position)}>{t.position}</button>
       })}</nav>
-      {review?<article className="panel space-y-3 p-5">
-        <h2 className="font-semibold">Без ответа — {view.tasks.filter(t=>!(draft[t.id]??t).answer).length}</h2>
-        <p>Выбери номер выше, чтобы вернуться к задаче, или заверши тренировку. Пропущенные задачи выделены жёлтым.</p>
-      </article>:<>
       <article className="panel space-y-5 p-5">
         <p className="muted text-sm">№{task.number} · {task.source}</p>
         <p className="whitespace-pre-wrap text-lg">{task.statement}</p>
         <form className="space-y-3" onSubmit={e=>{e.preventDefault();save()}}>
           <label htmlFor="answer" className="block">Твой ответ</label>
           <input key={task.id} id="answer" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false}
-            className="block w-full rounded-lg border p-3 text-base" disabled={locked} maxLength={8000}
+            className="block w-full rounded-lg border p-3 text-base" disabled={locked} readOnly={saved} maxLength={8000}
             aria-describedby="answer-format" value={edit.answer}
             onChange={e=>{
               const raw=e.currentTarget.value;
@@ -156,14 +147,74 @@ export function Runner({initial}:{initial:View}){
           <p id="answer-format" className="muted text-sm">{notice}Только буквы, цифры и запятые без пробелов.</p>
           <div className="flex flex-wrap justify-between gap-2">
             <Button type="button" variant="outline" disabled={locked} onClick={skip}>Пропустить</Button>
-            <Button type="submit" disabled={locked||(!edit.answer&&!task.answer&&!draft[task.id])}>Сохранить</Button>
+            {saved&&<Button type="button" variant="outline" disabled={locked} onClick={()=>{
+              setEditing(true);setMessage("");
+              document.getElementById("answer")?.focus();
+            }}>Изменить</Button>}
+            <Button type="submit" className={saved?"bg-gray-200 text-gray-700 disabled:opacity-100":""}
+              disabled={locked||saved||!edit.answer}>{saved?"Сохранено":"Сохранить"}</Button>
           </div>
           {edit.answer&&<small className="muted block">«Пропустить» удалит ответ на эту задачу.</small>}
         </form>
       </article>
       <div className="flex justify-between"><Button variant="outline" disabled={locked||position===1} onClick={()=>move(position-1)}>Назад</Button>
-        <Button disabled={locked||position===view.tasks.length} onClick={()=>move(position+1)}>Далее</Button></div></>}
+        {position===view.tasks.length
+          ?<Button className="bg-gray-600 hover:bg-gray-700" disabled={locked} onClick={finish}>Завершить</Button>
+          :<Button disabled={locked} onClick={()=>move(position+1)}>Далее</Button>}</div>
     </>}
     <p role="status">{remaining!==null&&remaining<=0?"Время вышло. Завершаем…":message}</p>
+  </section>;
+}
+
+function Results({view}:{view:View}){
+  const {tasks,solutions}=view;
+  if(!solutions)return null;
+  const count=tasks.length;
+  const correct=tasks.filter(t=>solutions[t.id].correct).length;
+  const wrong=tasks.filter(t=>solutions[t.id].correct===false).length;
+  const empty=tasks.filter(t=>!t.answer).length;
+  const pending=count-correct-wrong-empty;
+  const points=tasks.reduce((sum,t)=>sum+solutions[t.id].score,0);
+  const max=tasks.reduce((sum,t)=>sum+t.maxScore,0);
+  const numbers=[...new Set(tasks.map(t=>t.number))].sort((a,b)=>a-b);
+  return <section className="space-y-5">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h1 className="text-2xl font-semibold">{view.status==="EXPIRED"?"Время вышло":"Тренировка завершена"}</h1>
+      <strong className="text-xl tabular-nums">Время {clock(view.elapsed)}</strong>
+    </div>
+    <div className="panel space-y-3 p-5">
+      <h2 className="font-semibold">{view.subject} · {points} из {max} баллов</h2>
+      <p>Верно — {correct} из {count} ({Math.round(correct/count*100)}%) · Ошибок — {wrong} · Без ответа — {empty}</p>
+      {pending>0&&<p>Ожидают проверки — {pending}</p>}
+      <p>Среднее время на задачу — {clock(view.elapsed/count)}</p>
+      <details>
+        <summary className="cursor-pointer">Верные ответы по номерам ЕГЭ</summary>
+        {numbers.map(n=>{
+          const group=tasks.filter(t=>t.number===n);
+          return <p key={n}>№{n} — {group.filter(t=>solutions[t.id].correct).length} из {group.length}</p>
+        })}
+      </details>
+    </div>
+    <div className="panel divide-y divide-slate-200">
+      {tasks.map(t=>{
+        const result=solutions[t.id];
+        const status=!t.answer?"Без ответа":result.correct===null?"Не проверено":result.correct?"Верно":"Неверно";
+        return <article key={t.id} className="space-y-2 p-4">
+          <div className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center">
+            <h2 className="font-semibold">{t.position}. Задание №{t.number}</h2>
+            <p className="break-all">Твой ответ — {t.answer||"нет ответа"}</p>
+            <p className="break-all">Правильный ответ — {result.answer}</p>
+            <strong className={result.correct?"text-emerald-700":result.correct===false?"text-red-700":"text-slate-600"}>{status}</strong>
+          </div>
+          <p className="muted text-sm">{clock(t.spent*1000)} · {result.score} из {t.maxScore} баллов · {[t.source,t.year,t.variant].filter(Boolean).join(" · ")}</p>
+          <details>
+            <summary className="cursor-pointer py-2 font-medium text-indigo-700">Решение</summary>
+            <p className="whitespace-pre-wrap break-words">{t.statement}</p>
+            <p className="mt-3 whitespace-pre-wrap break-words">{result.solution}</p>
+          </details>
+        </article>
+      })}
+    </div>
+    <Button asChild><Link href="/practice">Новая тренировка</Link></Button>
   </section>;
 }
