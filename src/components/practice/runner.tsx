@@ -4,7 +4,7 @@ import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {Button} from "@/components/ui/button";
 import type {Action,View} from "@/lib/session";
-import {actionSchemaClient,cleanAnswer} from "@/lib/draft";
+import {actionSchemaClient,cleanAnswer,scoreColor} from "@/lib/draft";
 
 type Edits=Record<string,Action["edits"][number]>;
 function clock(ms:number){
@@ -42,7 +42,7 @@ export function Runner({initial}:{initial:View}){
           return;
         }
         const data:View=await response.json();
-        const acknowledged=snapshot.every(e=>data.tasks.some(t=>t.id===e.id && t.answer===e.answer && t.marked===e.marked && t.confirmed===!!e.confirmed));
+        const acknowledged=data.status!=="ACTIVE"||snapshot.every(e=>data.tasks.some(t=>t.id===e.id && t.answer===e.answer && t.marked===e.marked && t.confirmed===!!e.confirmed));
         if(acknowledged){
           for(const e of snapshot)if(dirty.current[e.id]===e)delete dirty.current[e.id];
           persist();
@@ -51,7 +51,7 @@ export function Runner({initial}:{initial:View}){
         start.current=performance.now();setTick(0);setView(data);
         if(!acknowledged)setMessage("Сервер не подтвердил сохранение.");
         else if(Object.keys(dirty.current).length)setMessage("Сохраняем…");
-        else if(snapshot.length || target)setMessage("Сохранено");
+        else if(snapshot.length || target)setMessage(snapshot.some(e=>e.confirmed)?"Сохранено":"");
       }catch{setMessage("Нет связи с сервером. Повторим сохранение при подключении.")}
       finally{if(action!=="sync")setBusy(false)}
     });
@@ -86,7 +86,7 @@ export function Runner({initial}:{initial:View}){
   const saved=task.confirmed&&!draft[task.id]&&!editing;
   function change(answer:string,marked:boolean){
     dirty.current[task.id]={id:task.id,answer,marked};
-    persist();setDraft({...dirty.current});setMessage("Сохраняем…");
+    persist();setDraft({...dirty.current});setMessage("");
     clearTimeout(debounce.current);debounce.current=setTimeout(()=>send(),500);
   }
   function move(n:number){
@@ -110,8 +110,8 @@ export function Runner({initial}:{initial:View}){
     else {setEditing(false);send();}
   }
   function finish(){
-    const missing=view.tasks.filter(t=>!(draft[t.id]??t).answer.trim()).map(t=>t.position);
-    if(missing.length&&!confirm("Не все задачи решены. Без ответа — № "+missing.join(", ")+".\nЗавершить тренировку?"))return;
+    const missing=view.tasks.filter(t=>!(draft[t.id]??t).confirmed).map(t=>t.position);
+    if(missing.length&&!confirm("Черновики не засчитываются. Без сохранённого ответа — № "+missing.join(", ")+".\nЗавершить тренировку?"))return;
     clearTimeout(debounce.current);
     send("finish");
   }
@@ -127,8 +127,8 @@ export function Runner({initial}:{initial:View}){
     {view.paused?<p>Секундомер на паузе</p>:<>
       <nav aria-label="Задачи" className="flex flex-wrap gap-2">{view.tasks.map(t=>{
         const item=draft[t.id]??t;
-        return <button key={t.id} disabled={locked} title={item.marked?"Пропущено":item.answer?"Есть ответ":"Без ответа"} aria-current={position===t.position?"step":undefined}
-          className={"size-11 rounded-lg border "+(position===t.position?"ring-2 ring-blue-600 ":"")+(item.marked?"bg-amber-100":item.answer.trim()?"bg-sky-100":t.opened?"bg-slate-100":"bg-white")}
+        return <button key={t.id} disabled={locked} title={item.marked?"Пропущено":item.confirmed?"Ответ сохранён":item.answer?"Черновик":"Без ответа"} aria-current={position===t.position?"step":undefined}
+          className={"size-11 rounded-lg border "+(position===t.position?"ring-2 ring-blue-600 ":"")+(item.marked?"bg-amber-100":item.confirmed?"bg-sky-100":item.answer?"border-dashed border-slate-400 bg-white":t.opened?"bg-slate-100":"bg-white")}
           onClick={()=>move(t.position)}>{t.position}</button>
       })}</nav>
       <article className="panel space-y-5 p-5">
@@ -155,6 +155,7 @@ export function Runner({initial}:{initial:View}){
             <Button type="submit" className={saved?"bg-gray-200 text-gray-700 disabled:opacity-100":""}
               disabled={locked||saved||!edit.answer}>{saved?"Сохранено":"Сохранить"}</Button>
           </div>
+          {edit.answer&&!edit.confirmed&&<p className="text-sm font-medium text-amber-800">Черновик. Нажми «Сохранить», чтобы ответ засчитался.</p>}
           {edit.answer&&<small className="muted block">«Пропустить» удалит ответ на эту задачу.</small>}
         </form>
       </article>
@@ -178,6 +179,7 @@ function Results({view}:{view:View}){
   const points=tasks.reduce((sum,t)=>sum+solutions[t.id].score,0);
   const max=tasks.reduce((sum,t)=>sum+t.maxScore,0);
   const numbers=[...new Set(tasks.map(t=>t.number))].sort((a,b)=>a-b);
+  const percent=max?Math.round(points/max*100):0;
   const columns="grid grid-cols-[2rem_1fr_1fr_4.5rem_1rem] sm:grid-cols-[3rem_1fr_1fr_1fr_6rem_1.5rem] items-center gap-1 text-center px-2 sm:px-5";
   return <section className="training-results space-y-5">
     <Link href="/" className="inline-flex items-center gap-2 font-medium text-blue-700"><ArrowLeft size={18}/>Назад</Link>
@@ -185,8 +187,8 @@ function Results({view}:{view:View}){
       <h1 className="text-xl font-bold sm:text-2xl">{view.subject}</h1>
       {view.status==="EXPIRED"&&<p>Время вышло</p>}
       <div className="my-5 grid grid-cols-2 gap-4 tabular-nums sm:grid-cols-3">
-        <div><p className="muted text-sm">Баллы</p><strong className="text-3xl text-emerald-700 sm:text-4xl">{points}</strong><span className="text-lg text-slate-500"> / {max}</span></div>
-        <div><p className="muted text-sm">Выполнение</p><strong className="text-3xl sm:text-4xl">{max?Math.round(points/max*100):0}%</strong></div>
+        <div><p className="muted text-sm">Баллы</p><strong className={"text-3xl sm:text-4xl "+scoreColor(percent)}>{points}</strong><span className="text-lg text-slate-500"> / {max}</span></div>
+        <div><p className="muted text-sm">Выполнение</p><strong className="text-3xl sm:text-4xl">{percent}%</strong></div>
         <div className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:block"><p className="muted flex items-center gap-1 text-sm"><Clock3 size={16}/>Время выполнения</p><strong className="text-lg sm:text-3xl">{clock(view.elapsed)}</strong></div>
       </div>
       <details className="border-t border-slate-200 pt-3 text-sm">

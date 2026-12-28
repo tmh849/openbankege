@@ -72,14 +72,14 @@ export async function sessionView(userId:string,input:Action){
       if(!expired && !paused){
         for(const edit of input.edits){
           const row=byId.get(edit.id)!;
-          const data={userAnswer:edit.answer,answeredAt:edit.answer?now:null};
+          const data={userAnswer:edit.answer,answeredAt:edit.confirmed&&edit.answer?now:null};
           const previous=row.attempts[0];
           if(edit.confirmed && edit.answer)confirmed.add(row.id);
           else confirmed.delete(row.id);
           const saved=previous?await db.attempt.update({where:{id:previous.id},data})
           :await db.attempt.create({data:{sessionTaskId:row.id,...data}});
           row.attempts=[{id:saved.id,userAnswer:edit.answer}];
-          row.state=edit.answer.trim()?"ANSWERED":"OPENED";
+          row.state=confirmed.has(row.id)?"ANSWERED":"OPENED";
           row.markedForReview=edit.marked;
           await db.sessionTask.update({where:{id:row.id},data:{state:row.state,markedForReview:edit.marked}});
         }
@@ -106,6 +106,14 @@ export async function sessionView(userId:string,input:Action){
         paused=false;
       }
       if(ending){
+        // Drafts are available only during practice. Finalize before computing grades.
+        const drafts=rows.filter(r=>!confirmed.has(r.id)&&r.attempts.length);
+        if(drafts.length){
+          const ids=drafts.map(r=>r.id);
+          await db.attempt.deleteMany({where:{sessionTaskId:{in:ids}}});
+          await db.sessionTask.updateMany({where:{id:{in:ids}},data:{state:"OPENED"}});
+          for(const row of drafts)row.attempts=[];
+        }
         s.status=expired||(+now>=(deadline??Infinity))?"EXPIRED":"FINISHED";
         s.endedAt=at;
         await db.practiceSession.update({where:{id:s.id},data:{status:s.status,endedAt:at}});

@@ -13,7 +13,7 @@ async function check(){
         startedAt:new Date(Date.now()-90000),timeLimitSeconds:mode==="LIMIT"?60:null,
         sessionTasks:{create:{taskId:task.id,position:1,state:"OPENED",openedAt:new Date(Date.now()-90000)}}
       },include:{sessionTasks:true}});
-      const input={id:session.id,action:"sync" as const,edits:[{id:session.sessionTasks[0].id,answer:"77",marked:true}]};
+      const input={id:session.id,action:"sync" as const,edits:[{id:session.sessionTasks[0].id,answer:"77",marked:false,confirmed:true}]};
       assert.equal(await sessionView(randomUUID(),input),null);
       const view=await sessionView(guest.id,input);
       assert(view);
@@ -33,6 +33,21 @@ async function check(){
         assert.equal(closed?.tasks[0].answer,"77");
       }
     }
+    const key=await prisma.taskAnswerKey.findUniqueOrThrow({where:{taskId:task.id}});
+    const timed=await prisma.practiceSession.create({data:{
+      userId:guest.id,subjectId:task.subjectId,config:{},mode:"LIMIT",timeLimitSeconds:60,
+      sessionTasks:{create:{taskId:task.id,position:1,state:"OPENED",openedAt:new Date()}}
+    },include:{sessionTasks:true}});
+    const draft={id:timed.sessionTasks[0].id,answer:String(key.correctAnswer),marked:false};
+    const active=await sessionView(guest.id,{id:timed.id,action:"sync",edits:[draft]});
+    assert.equal(active?.tasks[0].answer,draft.answer);
+    await prisma.practiceSession.update({where:{id:timed.id},data:{startedAt:new Date(Date.now()-90000)}});
+    const expired=await sessionView(guest.id,{id:timed.id,action:"sync",edits:[]});
+    assert.equal(expired?.status,"EXPIRED");
+    assert.equal(expired?.tasks[0].answer,"");
+    assert.equal(expired?.solutions?.[draft.id].correct,null);
+    assert.equal(expired?.solutions?.[draft.id].score,0);
+    assert.equal(await prisma.attempt.count({where:{sessionTaskId:draft.id}}),0);
     console.log("Session checks passed");
   }finally{await prisma.user.delete({where:{id:guest.id}})}
 }

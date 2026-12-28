@@ -10,3 +10,9 @@ export const actionSchemaClient=z.array(z.strictObject({
   marked:z.boolean(),
   confirmed:z.boolean().optional(),
 })).max(500);
+
+export function scoreColor(percent:number){
+  if(percent>80)return "text-emerald-700";
+  if(percent>=40)return "text-yellow-600";
+  return "text-red-600";
+}
