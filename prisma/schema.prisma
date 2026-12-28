@@ -153,6 +153,7 @@ model TaskAnswerKey {
 }
 
 model PracticeSession {
+  hiddenAt DateTime?
   pauses SessionPause[]
   id String @id @default(uuid()) @db.Uuid
   userId String @db.Uuid

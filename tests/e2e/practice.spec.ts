@@ -145,6 +145,9 @@ test("настройка тренировки на мобильном экран
   };
   const activeId=await createActive();
   await page.goto("/profile");
+  const stats=page.locator(".stat-card strong");
+  const totals=["1","1","0%"];
+  await expect(stats).toHaveText(totals);
   const remove=page.getByRole("button",{name:/Удалить тренировку/});
   const modal=page.getByRole("dialog",{name:"Удалить тренировку?"});
   const confirmDelete=modal.getByRole("button",{name:"Удалить",exact:true});
@@ -153,13 +156,18 @@ test("настройка тренировки на мобильном экран
   await markDocument();
   await expect(remove).toHaveCount(2);
   await remove.last().click();
+  await expect(modal).toContainText("Результаты останутся в статистике");
   await modal.getByRole("button",{name:"Отмена"}).click();
   await expect(modal).toBeHidden();
   await expect(remove).toHaveCount(2);
   await remove.last().click();
   await confirmDelete.click();
   await expect(remove).toHaveCount(1);
-  await expect(page.locator(".stat-card strong").first()).toHaveText("0");
+  await expect(stats).toHaveText(totals);
+  const hidden=await page.request.post("/api/practice/session",{
+    headers:{Origin:"http://127.0.0.1:3100"},data:{id:new URL(url).searchParams.get("id"),action:"sync"}
+  });
+  expect(hidden.status()).toBe(404);
   await expect(page.locator('a[href$="'+activeId+'"]')).toBeVisible();
   await checkDocument();
   await remove.click();
@@ -177,6 +185,7 @@ test("настройка тренировки на мобильном экран
   await confirmDelete.click();
   await expect(remove).toHaveCount(0);
   await expect(page.getByText("Последние тренировки")).toHaveCount(0);
+  await expect(stats).toHaveText(totals);
   await checkDocument();
 });
 

@@ -33,7 +33,7 @@ export function DeleteTraining({id,title,active}:{id:string;title:string;active:
       <h3 id={label} className="text-xl font-semibold">Удалить тренировку?</h3>
       <div id={label+"-description"} className="space-y-3 py-4">
         <p className="font-medium">{title}</p>
-        <p className="muted text-sm">{active?"Ответы будут удалены. Продолжить тренировку будет нельзя.":"Ответы и результаты будут удалены из статистики. Восстановить их будет нельзя."}</p>
+        <p className="muted text-sm">{active?"Тренировка исчезнет из истории. Продолжить тренировку будет нельзя.":"Тренировка исчезнет из истории. Результаты останутся в статистике."}</p>
       </div>
       {error&&<p role="alert" className="pb-3 text-sm text-red-700">Не удалось удалить тренировку. Попробуй ещё раз.</p>}
       <div className="grid grid-cols-2 gap-3">

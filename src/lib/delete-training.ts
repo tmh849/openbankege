@@ -9,8 +9,9 @@ export async function deleteTraining(value:string) {
   const guest=await currentGuest();
   const id=z.uuid().safeParse(value);
   if(!guest||!id.success)return false;
-  const result=await prisma.practiceSession.deleteMany({
-    where:{id:id.data,userId:guest.id}
+  const result=await prisma.practiceSession.updateMany({
+    where:{id:id.data,userId:guest.id,hiddenAt:null},
+    data:{hiddenAt:new Date()}
   });
   if(!result.count)return false;
   revalidatePath("/");

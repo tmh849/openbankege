@@ -46,7 +46,7 @@ export type Action=z.infer<typeof actionSchema>;
 
 export async function sessionView(userId:string,input:Action){
   return prisma.$transaction(async db=>{
-    const locked=await db.$queryRaw<{id:string}[]>`SELECT id FROM "PracticeSession" WHERE id=${input.id}::uuid AND "userId"=${userId}::uuid FOR UPDATE`;
+    const locked=await db.$queryRaw<{id:string}[]>`SELECT id FROM "PracticeSession" WHERE id=${input.id}::uuid AND "userId"=${userId}::uuid AND "hiddenAt" IS NULL FOR UPDATE`;
     if(!locked.length)return null;
     const s=await db.practiceSession.findUniqueOrThrow({where:{id:input.id},include:{
       subject:{select:{name:true}},pauses:true,

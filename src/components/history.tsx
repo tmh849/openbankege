@@ -4,7 +4,7 @@ import {DeleteTraining} from "./delete-training";
 
 export async function History({userId,recent=false}:{userId:string;recent?:boolean}){
   const rows=await prisma.practiceSession.findMany({
-    where:{userId},
+    where:{userId,hiddenAt:null},
     orderBy:{startedAt:"desc"},take:recent?8:undefined,
     select:{id:true,status:true,subject:{select:{name:true}},startedAt:true,timeLimitSeconds:true}
   });
