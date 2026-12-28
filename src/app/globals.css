@@ -278,3 +278,4 @@ input[aria-invalid="true"] { color: var(--danger); background: #fff3ef; }
   .wizard-actions { flex-wrap: wrap; }
   .wizard-actions > :last-child { margin-left: auto; }
 }
+body:has(.training-results) { background: #e5efff; }

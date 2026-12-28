@@ -1,4 +1,5 @@
 "use client";
+import {ArrowLeft,ChevronDown,Clock3,Check,X} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {Button} from "@/components/ui/button";
@@ -177,44 +178,63 @@ function Results({view}:{view:View}){
   const points=tasks.reduce((sum,t)=>sum+solutions[t.id].score,0);
   const max=tasks.reduce((sum,t)=>sum+t.maxScore,0);
   const numbers=[...new Set(tasks.map(t=>t.number))].sort((a,b)=>a-b);
-  return <section className="space-y-5">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h1 className="text-2xl font-semibold">{view.status==="EXPIRED"?"Время вышло":"Тренировка завершена"}</h1>
-      <strong className="text-xl tabular-nums">Время {clock(view.elapsed)}</strong>
-    </div>
-    <div className="panel space-y-3 p-5">
-      <h2 className="font-semibold">{view.subject} · {points} из {max} баллов</h2>
-      <p>Верно — {correct} из {count} ({Math.round(correct/count*100)}%) · Ошибок — {wrong} · Без ответа — {empty}</p>
-      {pending>0&&<p>Ожидают проверки — {pending}</p>}
-      <p>Среднее время на задачу — {clock(view.elapsed/count)}</p>
-      <details>
-        <summary className="cursor-pointer">Верные ответы по номерам ЕГЭ</summary>
+  const columns="grid grid-cols-[2rem_1fr_1fr_4.5rem_1rem] sm:grid-cols-[3rem_1fr_1fr_1fr_6rem_1.5rem] items-center gap-1 text-center px-2 sm:px-5";
+  return <section className="training-results space-y-5">
+    <Link href="/" className="inline-flex items-center gap-2 font-medium text-blue-700"><ArrowLeft size={18}/>Назад</Link>
+    <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-7">
+      <h1 className="text-xl font-bold sm:text-2xl">{view.subject}</h1>
+      {view.status==="EXPIRED"&&<p>Время вышло</p>}
+      <div className="my-5 grid grid-cols-2 gap-4 tabular-nums sm:grid-cols-3">
+        <div><p className="muted text-sm">Баллы</p><strong className="text-3xl text-emerald-700 sm:text-4xl">{points}</strong><span className="text-lg text-slate-500"> / {max}</span></div>
+        <div><p className="muted text-sm">Выполнение</p><strong className="text-3xl sm:text-4xl">{max?Math.round(points/max*100):0}%</strong></div>
+        <div className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:block"><p className="muted flex items-center gap-1 text-sm"><Clock3 size={16}/>Время выполнения</p><strong className="text-lg sm:text-3xl">{clock(view.elapsed)}</strong></div>
+      </div>
+      <details className="border-t border-slate-200 pt-3 text-sm">
+        <summary className="cursor-pointer text-blue-700">Подробная статистика</summary>
+        <p className="py-2">Верно — {correct} · Ошибок — {wrong} · Без ответа — {empty}</p>
+        {pending>0&&<p>Ожидают проверки — {pending}</p>}
+        <p>Среднее время на задачу — {clock(view.elapsed/count)}</p>
         {numbers.map(n=>{
           const group=tasks.filter(t=>t.number===n);
-          return <p key={n}>№{n} — {group.filter(t=>solutions[t.id].correct).length} из {group.length}</p>
+          return <p key={n}>Задание №{n} — верно {group.filter(t=>solutions[t.id].correct).length} из {group.length}</p>
         })}
       </details>
     </div>
-    <div className="panel divide-y divide-slate-200">
+    <div className="grid grid-cols-2 gap-2">
+      <Button asChild className="whitespace-normal text-center"><Link href="/practice">Новая тренировка</Link></Button>
+      <Button asChild variant="outline"><Link href="/profile">Статистика</Link></Button>
+    </div>
+    <h2 className="pb-3 pt-2 text-xl font-semibold">Краткая сводка</h2>
+    <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-blue-100 bg-white">
+      <div className={columns+" bg-slate-50 py-3 text-xs text-slate-600 sm:text-sm"}>
+        <span>№</span><span className="hidden sm:block">Задание ЕГЭ</span><span>Мой ответ</span><span>Правильный ответ</span><span>Время</span>
+      </div>
       {tasks.map(t=>{
         const result=solutions[t.id];
-        const status=!t.answer?"Без ответа":result.correct===null?"Не проверено":result.correct?"Верно":"Неверно";
-        return <article key={t.id} className="space-y-2 p-4">
-          <div className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center">
-            <h2 className="font-semibold">{t.position}. Задание №{t.number}</h2>
-            <p className="break-all">Твой ответ — {t.answer||"нет ответа"}</p>
-            <p className="break-all">Правильный ответ — {result.answer}</p>
-            <strong className={result.correct?"text-emerald-700":result.correct===false?"text-red-700":"text-slate-600"}>{status}</strong>
-          </div>
-          <p className="muted text-sm">{clock(t.spent*1000)} · {result.score} из {t.maxScore} баллов · {[t.source,t.year,t.variant].filter(Boolean).join(" · ")}</p>
-          <details>
-            <summary className="cursor-pointer py-2 font-medium text-indigo-700">Решение</summary>
-            <p className="whitespace-pre-wrap break-words">{t.statement}</p>
-            <p className="mt-3 whitespace-pre-wrap break-words">{result.solution}</p>
+        const color=result.correct?"text-emerald-700":result.correct===false?"text-red-700":"text-slate-500";
+        return <article key={t.id}>
+          <details className="group">
+            <summary className={columns+" cursor-pointer list-none py-4 text-sm tabular-nums hover:bg-blue-50 sm:text-base [&::-webkit-details-marker]:hidden"}>
+              <span className="font-medium">{t.position}</span>
+              <span className="hidden sm:block">№ {t.number}</span>
+              <span className={"flex min-w-0 items-center justify-center gap-0.5 font-semibold "+color}>
+                <span className="sr-only">{!t.answer?"Без ответа":result.correct===null?"Не проверено":result.correct?"Верно":"Неверно"}</span>
+                {result.correct?<Check size={14} className="shrink-0"/>:result.correct===false?<X size={14} className="shrink-0"/>:null}
+                <span className="break-all">{t.answer||"—"}</span>
+              </span>
+              <span className="break-all font-semibold text-emerald-700">{result.answer}</span>
+              <span className="text-xs sm:text-sm">{clock(t.spent*1000).slice(t.spent<3600?3:0)}</span>
+              <ChevronDown size={16} className="text-blue-700 group-open:rotate-180"/><span className="sr-only">Решение задачи {t.position}</span>
+            </summary>
+            <div className="space-y-3 bg-blue-50/60 p-4 sm:p-6">
+              <p className="muted text-sm">Задание №{t.number} · {result.score} / {t.maxScore} · {[t.source,t.year,t.variant].filter(Boolean).join(" · ")}</p>
+              <p className="whitespace-pre-wrap break-words">{t.statement}</p>
+              <h3 className="font-semibold">Решение</h3>
+              <p className="whitespace-pre-wrap break-words">{result.solution}</p>
+            </div>
           </details>
         </article>
       })}
     </div>
-    <Button asChild><Link href="/practice">Новая тренировка</Link></Button>
   </section>;
 }

@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { History } from "@/components/history";
 import Link from "next/link";
 import { ArrowRight, Layers3 } from "lucide-react";
 import { currentGuest } from "@/lib/guest";
@@ -12,15 +12,9 @@ export default async function HomePage() {
   const guest = await currentGuest();
   const [catalog, stats] = await Promise.all([getCatalog(guest?.id), guest ? getStats(guest.id) : undefined]);
   const count = catalog.counts.all.reduce((sum, row) => sum + row.count, 0);
-  const recent=guest?await prisma.practiceSession.findMany({where:{userId:guest.id},orderBy:{startedAt:"desc"},take:8,
-    select:{id:true,status:true,subject:{select:{name:true}},startedAt:true,timeLimitSeconds:true}}):[];
   return <>
     <div className="page-title"><div><h1>Подготовка к ЕГЭ</h1><p>Выбери задания и собери тренировку под свой темп.</p></div></div>
-    {!!recent.length&&<section className="panel mb-5 p-4"><h2 className="font-semibold">Последние тренировки</h2>
-      {recent.map(s=><Link className="flex flex-wrap justify-between gap-2 py-3" key={s.id} href={"/practice/run?id="+s.id}>
-        <span>{s.subject.name} · {s.startedAt.toLocaleString("ru-RU")}</span>
-        <strong className="text-blue-700">{s.status==="ACTIVE"&&(!s.timeLimitSeconds||Date.now()<+s.startedAt+s.timeLimitSeconds*1000)?"Продолжить":"Открыть разбор"}</strong>
-      </Link>)}</section>}
+    {guest&&<History userId={guest.id} recent/>}
     <section className="welcome-panel">
       <div className="welcome-content">
         <h2>Собери свою тренировку</h2>

@@ -104,18 +104,32 @@ test("настройка тренировки на мобильном экран
   await nav.getByText("7",{exact:true}).click();
   page.once("dialog", dialog=>dialog.accept());
   await page.getByRole("button",{name:"Завершить"}).click();
-  await expect(page.getByText(/Правильный ответ/)).toHaveCount(7);
-  await expect(page.getByText("Твой ответ — 345")).toHaveCount(1);
+  await expect(page.getByText("Краткая сводка")).toBeVisible();
+  await expect(page.locator("article summary .text-emerald-700")).toHaveCount(7);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await expect(page.locator("article summary .text-red-700").first()).toContainText("345");
 
   const solution=page.locator("article details").first();
   await expect(solution.locator("p").last()).toBeHidden();
   await solution.locator("summary").click();
   await expect(solution.locator("p").last()).toBeVisible();
+  await page.getByText("Подробная статистика").click();
   await expect(page.getByText(/Без ответа — 5/)).toBeVisible();
   const invalid = await page.request.post("/api/practice/prepare",{headers:{Origin:"http://127.0.0.1:3100"},data:{...body.config,quantities:[{...body.config.quantities[0],count:100}]}});
   expect(invalid.status()).toBe(409);
   const injected = await page.request.post("/api/practice/prepare",{headers:{Origin:"http://127.0.0.1:3100"},data:{...body.config,userId:"somebody-else"}});
   expect(injected.status()).toBe(400);
+  await page.goto("/profile");
+  const remove=page.getByRole("button",{name:/Удалить тренировку/});
+  await expect(remove).toHaveCount(1);
+  page.once("dialog",dialog=>dialog.dismiss());
+  await remove.click();
+  await expect(remove).toHaveCount(1);
+  page.once("dialog",dialog=>dialog.accept());
+  await remove.click();
+  await expect(page.getByText("Пока нет завершённых тренировок")).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByText("Открыть разбор")).toHaveCount(0);
 });
 
 test("переход к конкретному предмету сохраняется после гостевого входа", async ({page}) => {
