@@ -5,10 +5,10 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ege
-      POSTGRES_PASSWORD: ege_local_dev_change_me
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run node scripts/setup.mjs}
       POSTGRES_DB: ege_platform
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - ege_pgdata:/var/lib/postgresql/data
     healthcheck:

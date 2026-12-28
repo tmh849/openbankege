@@ -37,11 +37,23 @@ async function main() {
     for (let bankIndex = 0; bankIndex < sourceRows.length; bankIndex++) {
       const source = sourceRows[bankIndex];
       for (let i = 1; i <= 20; i++) {
-        const statement = subject.slug === "russian"
-          ? `Тестовая задача ${i}. Выберите слово, в котором верно поставлено ударение. (Демонстрационный контент.)`
-          : `Тестовая задача ${i}. Вычислите значение выражения ${i} + ${bankIndex + 2}. (Демонстрационный контент.)`;
-        const answer = subject.slug === "russian" ? "1" : String(i + bankIndex + 2);
-        const contentHash = hash(`${subject.slug}:${source.slug}:${i}:${statement}`);
+        const words = ["звонИт", "тОрты", "свЁкла", "красИвее", "каталОг", "шАрфы", "договОр", "бАнты", "алфавИт", "баловАть"];
+        const wrong = ["звОнит", "тортЫ", "свеклА", "красивЕе", "катАлог", "шарфЫ", "дОговор", "бантЫ", "алфАвит", "бАловать"];
+        const n = bankIndex * 20 + i - 1;
+        const a = n % 10;
+        const b = (a + 1 + Math.floor(n / 10)) % 10;
+        const c = (a + 7) % 10;
+        const choices = [wrong[b], wrong[c]];
+        choices.splice(n % 3, 0, words[a]);
+        const russian = subject.slug === "russian";
+        const statement = russian
+          ? "В каком слове ударение указано верно? Запишите номер. " + choices.map((w,j) => (j+1) + ") " + w).join("  ")
+          : `Вычислите (${i} + ${bankIndex+2}) × ${bankIndex+3}.`;
+        const answer = String(russian ? n % 3 + 1 : (i+bankIndex+2)*(bankIndex+3));
+        const solutionMarkdown = russian
+          ? `Верно — ${words[a]}. В остальных словах ударение ставится так — ${words[b]}, ${words[c]}.`
+          : `Сначала складываем числа в скобках и получаем ${i+bankIndex+2}. Умножаем на ${bankIndex+3} и получаем ${answer}.`;
+        const contentHash = hash(statement);
         const task = await prisma.task.upsert({
           where: { sourceId_externalId: { sourceId: source.id, externalId: `${subject.slug}-${i}` } },
           update: { statementMarkdown: statement, contentHash, status: TaskStatus.PUBLISHED },
@@ -53,8 +65,8 @@ async function main() {
         });
         await prisma.taskAnswerKey.upsert({
           where: { taskId: task.id },
-          update: { correctAnswer: answer, acceptedAnswers: [answer], solutionMarkdown: `Демонстрационный разбор: ответ ${answer}.` },
-          create: { taskId: task.id, correctAnswer: answer, acceptedAnswers: [answer], solutionMarkdown: `Демонстрационный разбор: ответ ${answer}.` },
+          update: { correctAnswer: answer, acceptedAnswers: [answer], solutionMarkdown },
+          create: { taskId: task.id, correctAnswer: answer, acceptedAnswers: [answer], solutionMarkdown },
         });
       }
     }
