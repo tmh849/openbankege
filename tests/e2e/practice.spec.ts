@@ -95,11 +95,13 @@ test("настройка тренировки на мобильном экран
   await nav.getByText("7",{exact:true}).click();
   await page.getByRole("button",{name:"Пропустить"}).click();
   const finish=page.getByRole("button",{name:"Завершить"});
-  let warning="";
-  page.once("dialog",async dialog=>{warning=dialog.message();await dialog.dismiss()});
+  const warning=page.getByRole("dialog",{name:"Не все задачи решены"});
   await finish.click();
-  expect(warning).toContain("2, 3, 4, 5, 6, 7");
-  await nav.getByText("2",{exact:true}).click();
+  await expect(warning).toContainText("№ 2, 3, 4, 5, 6, 7");
+  await expect(warning.getByRole("button",{name:"Продолжить"})).toBeFocused();
+  await warning.getByRole("button",{name:"Продолжить"}).click();
+  await expect(warning).toBeHidden();
+  await expect(page.getByRole("heading",{name:"Задача 2 из 7"})).toBeVisible();
   await expect(answer).toHaveValue("99");
   const outsider=await page.context().browser()!.newContext();
   const denied=await outsider.request.post("http://127.0.0.1:3100/api/practice/session",{headers:{Origin:"http://127.0.0.1:3100"},data:{id:new URL(url).searchParams.get("id"),action:"sync"}}); expect(denied.status()).toBe(401);
@@ -107,8 +109,8 @@ test("настройка тренировки на мобильном экран
   await expect(page.getByText(/Правильный ответ/)).toHaveCount(0);
   await expect(finish).toHaveCount(0);
   await nav.getByText("7",{exact:true}).click();
-  page.once("dialog", dialog=>dialog.accept());
-  await page.getByRole("button",{name:"Завершить"}).click();
+  await finish.click();
+  await warning.getByRole("button",{name:"Завершить"}).click();
   await expect(page.getByText("Краткая сводка")).toBeVisible();
   await expect(page.locator("article > div:first-child .text-emerald-700")).toHaveCount(7);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);

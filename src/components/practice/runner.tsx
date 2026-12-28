@@ -109,9 +109,19 @@ export function Runner({initial}:{initial:View}){
     if(position<view.tasks.length)move(position+1);
     else {setEditing(false);send();}
   }
+  const finishDialog=useRef<HTMLDialogElement>(null);
+  const missing=view.tasks.filter(t=>!(draft[t.id]??t).confirmed).map(t=>t.position);
   function finish(){
-    const missing=view.tasks.filter(t=>!(draft[t.id]??t).confirmed).map(t=>t.position);
-    if(missing.length&&!confirm("Без сохранённого ответа — № "+missing.join(", ")+".\nЗавершить тренировку?"))return;
+    if(locked)return;
+    if(missing.length){
+      finishDialog.current?.showModal();
+      return;
+    }
+    complete();
+  }
+  function complete(){
+    if(locked)return;
+    finishDialog.current?.close();
     clearTimeout(debounce.current);
     send("finish");
   }
@@ -163,6 +173,21 @@ export function Runner({initial}:{initial:View}){
           ?<Button className="bg-gray-600 hover:bg-gray-700" disabled={locked} onClick={finish}>Завершить</Button>
           :<Button disabled={locked} onClick={()=>move(position+1)}>Далее</Button>}</div>
     </>}
+    <dialog ref={finishDialog} aria-labelledby="finish-title" aria-describedby="finish-description"
+      className="m-auto w-[calc(100%_-_2rem)] max-w-md rounded-2xl bg-white p-5 text-inherit shadow-xl backdrop:bg-slate-950/45 sm:p-6">
+      <h2 id="finish-title" className="text-xl font-semibold">Не все задачи решены</h2>
+      <div id="finish-description" className="space-y-3 py-4">
+        <p className="max-h-[30dvh] overflow-y-auto rounded-lg bg-slate-50 p-3 font-medium">Без сохранённого ответа — № {missing.join(", ")}</p>
+        <p className="muted text-sm">Если завершить тренировку сейчас, эти задачи не принесут баллов.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Button type="button" className="bg-blue-600 px-2 hover:bg-blue-700" disabled={locked} onClick={()=>{
+          finishDialog.current?.close();
+          if(missing.length&&missing[0]!==position)move(missing[0]);
+        }}>Продолжить</Button>
+        <Button type="button" className="bg-gray-200 px-2 text-gray-800 hover:bg-gray-300" disabled={locked} onClick={complete}>Завершить</Button>
+      </div>
+    </dialog>
     <p role="status">{remaining!==null&&remaining<=0?"Время вышло. Завершаем…":message}</p>
   </section>;
 }
