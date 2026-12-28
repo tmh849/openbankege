@@ -111,7 +111,7 @@ export function Runner({initial}:{initial:View}){
   }
   function finish(){
     const missing=view.tasks.filter(t=>!(draft[t.id]??t).confirmed).map(t=>t.position);
-    if(missing.length&&!confirm("Черновики не засчитываются. Без сохранённого ответа — № "+missing.join(", ")+".\nЗавершить тренировку?"))return;
+    if(missing.length&&!confirm("Без сохранённого ответа — № "+missing.join(", ")+".\nЗавершить тренировку?"))return;
     clearTimeout(debounce.current);
     send("finish");
   }
@@ -127,8 +127,8 @@ export function Runner({initial}:{initial:View}){
     {view.paused?<p>Секундомер на паузе</p>:<>
       <nav aria-label="Задачи" className="flex flex-wrap gap-2">{view.tasks.map(t=>{
         const item=draft[t.id]??t;
-        return <button key={t.id} disabled={locked} title={item.marked?"Пропущено":item.confirmed?"Ответ сохранён":item.answer?"Черновик":"Без ответа"} aria-current={position===t.position?"step":undefined}
-          className={"size-11 rounded-lg border "+(position===t.position?"ring-2 ring-blue-600 ":"")+(item.marked?"bg-amber-100":item.confirmed?"bg-sky-100":item.answer?"border-dashed border-slate-400 bg-white":t.opened?"bg-slate-100":"bg-white")}
+        return <button key={t.id} disabled={locked} title={item.marked?"Пропущено":item.confirmed?"Ответ сохранён":item.answer?"Ответ не сохранён":"Без ответа"} aria-current={position===t.position?"step":undefined}
+          className={"size-11 rounded-lg border "+(position===t.position?"ring-2 ring-blue-600 ":"")+(item.marked?"bg-amber-100":item.confirmed?"bg-sky-100":t.opened?"bg-slate-100":"bg-white")}
           onClick={()=>move(t.position)}>{t.position}</button>
       })}</nav>
       <article className="panel space-y-5 p-5">
@@ -155,7 +155,6 @@ export function Runner({initial}:{initial:View}){
             <Button type="submit" className={saved?"bg-gray-200 text-gray-700 disabled:opacity-100":""}
               disabled={locked||saved||!edit.answer}>{saved?"Сохранено":"Сохранить"}</Button>
           </div>
-          {edit.answer&&!edit.confirmed&&<p className="text-sm font-medium text-amber-800">Черновик. Нажми «Сохранить», чтобы ответ засчитался.</p>}
           {edit.answer&&<small className="muted block">«Пропустить» удалит ответ на эту задачу.</small>}
         </form>
       </article>
@@ -169,6 +168,7 @@ export function Runner({initial}:{initial:View}){
 }
 
 function Results({view}:{view:View}){
+  const [expanded,setExpanded]=useState<Record<string,boolean>>({});
   const {tasks,solutions}=view;
   if(!solutions)return null;
   const count=tasks.length;
@@ -180,7 +180,7 @@ function Results({view}:{view:View}){
   const max=tasks.reduce((sum,t)=>sum+t.maxScore,0);
   const numbers=[...new Set(tasks.map(t=>t.number))].sort((a,b)=>a-b);
   const percent=max?Math.round(points/max*100):0;
-  const columns="grid grid-cols-[2rem_1fr_1fr_4.5rem_1rem] sm:grid-cols-[3rem_1fr_1fr_1fr_6rem_1.5rem] items-center gap-1 text-center px-2 sm:px-5";
+  const columns="grid grid-cols-[1.4rem_minmax(0,1fr)_minmax(0,1.35fr)_3.5rem_4rem] sm:grid-cols-[3rem_1fr_1fr_1fr_6rem_6rem] items-center gap-1 text-center px-2 sm:px-5";
   return <section className="training-results space-y-5">
     <Link href="/" className="inline-flex items-center gap-2 font-medium text-blue-700"><ArrowLeft size={18}/>Назад</Link>
     <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-7">
@@ -208,15 +208,16 @@ function Results({view}:{view:View}){
     </div>
     <h2 className="pb-3 pt-2 text-xl font-semibold">Краткая сводка</h2>
     <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-blue-100 bg-white">
-      <div className={columns+" bg-slate-50 py-3 text-xs text-slate-600 sm:text-sm"}>
-        <span>№</span><span className="hidden sm:block">Задание ЕГЭ</span><span>Мой ответ</span><span>Правильный ответ</span><span>Время</span>
+      <div className={columns+" bg-slate-50 py-3 text-[11px] min-[370px]:text-xs text-slate-600 sm:text-sm"}>
+        <span>№</span><span className="hidden sm:block">Задание ЕГЭ</span><span>Мой ответ</span><span>Правильный ответ</span><span>Время</span><span>Решение</span>
       </div>
       {tasks.map(t=>{
         const result=solutions[t.id];
         const color=result.correct?"text-emerald-700":result.correct===false?"text-red-700":"text-slate-500";
+        const open=!!expanded[t.id];
+        const panelId="solution-"+t.id;
         return <article key={t.id}>
-          <details className="group">
-            <summary className={columns+" cursor-pointer list-none py-4 text-sm tabular-nums hover:bg-blue-50 sm:text-base [&::-webkit-details-marker]:hidden"}>
+            <div className={columns+" py-2 text-sm tabular-nums sm:text-base"}>
               <span className="font-medium">{t.position}</span>
               <span className="hidden sm:block">№ {t.number}</span>
               <span className={"flex min-w-0 items-center justify-center gap-0.5 font-semibold "+color}>
@@ -226,15 +227,18 @@ function Results({view}:{view:View}){
               </span>
               <span className="break-all font-semibold text-emerald-700">{result.answer}</span>
               <span className="text-xs sm:text-sm">{clock(t.spent*1000).slice(t.spent<3600?3:0)}</span>
-              <ChevronDown size={16} className="text-blue-700 group-open:rotate-180"/><span className="sr-only">Решение задачи {t.position}</span>
-            </summary>
-            <div className="space-y-3 bg-blue-50/60 p-4 sm:p-6">
-              <p className="muted text-sm">Задание №{t.number} · {result.score} / {t.maxScore} · {[t.source,t.year,t.variant].filter(Boolean).join(" · ")}</p>
+              <button type="button" aria-label={"Решение задачи "+t.position} aria-expanded={open} aria-controls={panelId}
+                className="flex size-11 items-center justify-center justify-self-center rounded-lg text-blue-700 hover:bg-blue-50"
+                onClick={()=>setExpanded(prev=>({...prev,[t.id]:!prev[t.id]}))}>
+                <ChevronDown aria-hidden="true" size={18} className={open?"rotate-180":""}/>
+              </button>
+            </div>
+            <div id={panelId} hidden={!open} className="space-y-3 bg-blue-50/60 p-4 sm:p-6">
+              <p className="muted text-sm">Задание №{t.number} · Полученные баллы — {result.score}/{t.maxScore} · {[t.source,t.year,t.variant].filter(Boolean).join(" · ")}</p>
               <p className="whitespace-pre-wrap break-words">{t.statement}</p>
               <h3 className="font-semibold">Решение</h3>
               <p className="whitespace-pre-wrap break-words">{result.solution}</p>
             </div>
-          </details>
         </article>
       })}
     </div>
