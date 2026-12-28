@@ -119,17 +119,48 @@ test("настройка тренировки на мобильном экран
   expect(invalid.status()).toBe(409);
   const injected = await page.request.post("/api/practice/prepare",{headers:{Origin:"http://127.0.0.1:3100"},data:{...body.config,userId:"somebody-else"}});
   expect(injected.status()).toBe(400);
+  const createActive=async()=>{
+    const created=await page.request.post("/api/practice/prepare",{
+      headers:{Origin:"http://127.0.0.1:3100"},data:{...body.config,filter:"all"}
+    });
+    expect(created.status()).toBe(200);
+    return (await created.json()).id;
+  };
+  const activeId=await createActive();
   await page.goto("/profile");
   const remove=page.getByRole("button",{name:/Удалить тренировку/});
+  const modal=page.getByRole("dialog",{name:"Удалить тренировку?"});
+  const confirmDelete=modal.getByRole("button",{name:"Удалить",exact:true});
+  const markDocument=()=>page.evaluate(()=>document.documentElement.dataset.original="true");
+  const checkDocument=()=>expect(page.locator("html")).toHaveAttribute("data-original","true");
+  await markDocument();
+  await expect(remove).toHaveCount(2);
+  await remove.last().click();
+  await modal.getByRole("button",{name:"Отмена"}).click();
+  await expect(modal).toBeHidden();
+  await expect(remove).toHaveCount(2);
+  await remove.last().click();
+  await confirmDelete.click();
   await expect(remove).toHaveCount(1);
-  page.once("dialog",dialog=>dialog.dismiss());
+  await expect(page.locator(".stat-card strong").first()).toHaveText("0");
+  await expect(page.locator('a[href$="'+activeId+'"]')).toBeVisible();
+  await checkDocument();
   await remove.click();
-  await expect(remove).toHaveCount(1);
-  page.once("dialog",dialog=>dialog.accept());
-  await remove.click();
-  await expect(page.getByText("Пока нет завершённых тренировок")).toBeVisible();
+  await expect(modal).toContainText("Продолжить тренировку будет нельзя");
+  await confirmDelete.click();
+  await expect(page.getByText("История пока пуста")).toBeVisible();
+  await checkDocument();
+  await createActive();
   await page.goto("/");
-  await expect(page.getByText("Открыть разбор")).toHaveCount(0);
+  await markDocument();
+  await remove.click();
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeHidden();
+  await remove.click();
+  await confirmDelete.click();
+  await expect(remove).toHaveCount(0);
+  await expect(page.getByText("Последние тренировки")).toHaveCount(0);
+  await checkDocument();
 });
 
 test("переход к конкретному предмету сохраняется после гостевого входа", async ({page}) => {

@@ -19,7 +19,7 @@ export default async function ProfilePage() {
     <div className="profile-security"><ShieldCheck size={19}/><p>Прогресс хранится на сервере. Гостевой доступ действует 30 дней с последнего входа или продления. Очистка cookie приведёт к потере доступа к этому профилю.</p></div>
     <section className="dashboard-section"><div className="section-heading"><h2>Общий прогресс</h2></div><Stats stats={stats}/></section>
     <section className="dashboard-section"><div className="section-heading"><h2>История тренировок</h2></div>
-      {guest&&stats?.finished?<History userId={guest.id}/>:<div className="panel empty-panel"><h3>{guest ? "Пока нет завершённых тренировок" : "Войди, чтобы сохранять историю"}</h3><p>Подбери задания для своей тренировки.</p><Button asChild><Link href="/practice">Создать тренировку <ArrowRight/></Link></Button></div>}
+      {guest?<History userId={guest.id}/>:<div className="panel empty-panel"><h3>Войди, чтобы сохранять историю</h3><p>Подбери задания для своей тренировки.</p><Button asChild><Link href="/practice">Создать тренировку <ArrowRight/></Link></Button></div>}
     </section>
   </>;
 }

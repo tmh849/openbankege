@@ -10,11 +10,12 @@ export async function deleteTraining(value:string) {
   const id=z.uuid().safeParse(value);
   if(!guest||!id.success)return false;
   const result=await prisma.practiceSession.deleteMany({
-    where:{id:id.data,userId:guest.id,status:{in:["FINISHED","EXPIRED"]}}
+    where:{id:id.data,userId:guest.id}
   });
   if(!result.count)return false;
   revalidatePath("/");
   revalidatePath("/profile");
+  revalidatePath("/practice");
   revalidatePath("/practice/run");
   return true;
 }
