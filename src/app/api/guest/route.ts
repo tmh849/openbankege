@@ -16,7 +16,12 @@ export async function POST(request: Request) {
   const token = await createGuestToken(id);
   if (!guest) await prisma.user.create({ data: { id } });
 
-  const response = NextResponse.redirect(new URL("/", origin), 303);
+  const params = new URL(request.url).searchParams;
+  const destination = params.get("next");
+  const target = new URL(destination === "practice" ? "/practice" : destination === "profile" ? "/profile" : "/", origin);
+  const subject = z.string().regex(/^[a-z0-9-]{1,100}$/).safeParse(params.get("subject"));
+  if (destination === "practice" && subject.success) target.searchParams.set("subject", subject.data);
+  const response = NextResponse.redirect(target, 303);
   response.cookies.set(guestCookieName, token, {
     httpOnly: true, secure: origin.startsWith("https:"),
     sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30,

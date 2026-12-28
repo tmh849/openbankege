@@ -34,6 +34,16 @@ async function main() {
         answerType: AnswerType.INTEGER,
       },
     });
+    const mathNumbers = subject.slug === "math-profile"
+      ? await Promise.all([
+        { number: 2, title: "Линейные уравнения", topic: "Алгебра" },
+        { number: 3, title: "Проценты", topic: "Вычисления" },
+      ].map(({ number, title, topic }) => prisma.taskNumber.upsert({
+        where: { subjectId_number: { subjectId: subject.id, number } },
+        update: { title, topic, answerType: AnswerType.INTEGER },
+        create: { subjectId: subject.id, number, title, topic, answerType: AnswerType.INTEGER },
+      })))
+      : [];
     for (let bankIndex = 0; bankIndex < sourceRows.length; bankIndex++) {
       const source = sourceRows[bankIndex];
       for (let i = 1; i <= 20; i++) {
@@ -46,19 +56,37 @@ async function main() {
         const choices = [wrong[b], wrong[c]];
         choices.splice(n % 3, 0, words[a]);
         const russian = subject.slug === "russian";
-        const statement = russian
+        let statement = russian
           ? "В каком слове ударение указано верно? Запишите номер. " + choices.map((w,j) => (j+1) + ") " + w).join("  ")
           : `Вычислите (${i} + ${bankIndex+2}) × ${bankIndex+3}.`;
-        const answer = String(russian ? n % 3 + 1 : (i+bankIndex+2)*(bankIndex+3));
-        const solutionMarkdown = russian
+        let answer = String(russian ? n % 3 + 1 : (i+bankIndex+2)*(bankIndex+3));
+        let solutionMarkdown = russian
           ? `Верно — ${words[a]}. В остальных словах ударение ставится так — ${words[b]}, ${words[c]}.`
           : `Сначала складываем числа в скобках и получаем ${i+bankIndex+2}. Умножаем на ${bankIndex+3} и получаем ${answer}.`;
+        let taskNumberId = number.id;
+        if (!russian && i >= 9 && i <= 14) {
+          taskNumberId = mathNumbers[0].id;
+          const coefficient = bankIndex + 2;
+          const offset = i + bankIndex;
+          const x = i * 2 + bankIndex;
+          const rhs = coefficient * x + offset;
+          statement = `Решите уравнение ${coefficient}x + ${offset} = ${rhs}.`;
+          answer = String(x);
+          solutionMarkdown = `Перенесём ${offset} в правую часть: ${coefficient}x = ${rhs - offset}. Разделим обе части на ${coefficient}: x = ${answer}.`;
+        } else if (!russian && i >= 15) {
+          taskNumberId = mathNumbers[1].id;
+          const percent = 5 * (bankIndex + 1);
+          const base = i * 100;
+          statement = `Найдите ${percent}% от числа ${base}.`;
+          answer = String(base * percent / 100);
+          solutionMarkdown = `Разделим ${base} на 100 и умножим на ${percent}. Получим ${answer}.`;
+        }
         const contentHash = hash(statement);
         const task = await prisma.task.upsert({
           where: { sourceId_externalId: { sourceId: source.id, externalId: `${subject.slug}-${i}` } },
-          update: { statementMarkdown: statement, contentHash, status: TaskStatus.PUBLISHED },
+          update: { taskNumberId, statementMarkdown: statement, contentHash, status: TaskStatus.PUBLISHED },
           create: {
-            subjectId: subject.id, taskNumberId: number.id, sourceId: source.id,
+            subjectId: subject.id, taskNumberId, sourceId: source.id,
             externalId: `${subject.slug}-${i}`, statementMarkdown: statement,
             answerType: AnswerType.INTEGER, contentHash, status: TaskStatus.PUBLISHED,
           },

@@ -1,31 +1,51 @@
+import Link from "next/link";
+import { ArrowRight, Layers3 } from "lucide-react";
 import { currentGuest } from "@/lib/guest";
-import { prisma } from "@/lib/prisma";
+import { getCatalog, getStats } from "@/lib/catalog";
+import { taskWord } from "@/lib/practice-config";
+import { Button } from "@/components/ui/button";
+import { SubjectIcon } from "@/components/subject-icon";
+import { Stats } from "@/components/statistics";
 
 export default async function HomePage() {
   const guest = await currentGuest();
-  const finished = guest ? await prisma.practiceSession.count({
-    where: { userId: guest.id, status: { in: ["FINISHED", "EXPIRED"] } }
-  }) : 0;
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-5 py-10">
-      <header className="mb-6 flex items-center gap-3 font-bold">
-        <span className="rounded-xl bg-blue-700 p-3 text-white">ЕГЭ</span> Открытый банк
-      </header>
-      <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
-        <h1 className="text-3xl font-bold tracking-tight">
-          {guest ? "Гость №" + guest.id.slice(0,8) : "Вход без регистрации"}
-        </h1>
-        {guest && <p className="mt-5 rounded-xl bg-blue-50 p-4 text-blue-900">Завершено тренировок — {finished}</p>}
-        <p className="my-5 leading-relaxed text-slate-600">
-          Прогресс хранится на сервере. Этот браузер узнает вас по cookie в течение 30 дней после входа. Если удалить cookie, доступ к истории потеряется.
-        </p>
-        <form action="/api/guest" method="post">
-          <button className="w-full rounded-xl bg-blue-700 px-4 py-4 font-semibold text-white hover:bg-blue-800">
-            {guest ? "Продлить вход на 30 дней" : "Войти как гость"}
-          </button>
-        </form>
-      </section>
-      <p className="mt-5 text-sm text-slate-500">Тестовая версия · Тренировки появятся позже</p>
-    </main>
-  );
+  const [catalog, stats] = await Promise.all([getCatalog(guest?.id), guest ? getStats(guest.id) : undefined]);
+  const count = catalog.counts.all.reduce((sum, row) => sum + row.count, 0);
+  return <>
+    <div className="page-title"><div><h1>Подготовка к ЕГЭ</h1><p>Выбери задания и собери тренировку под свой темп.</p></div></div>
+    <section className="welcome-panel">
+      <div className="welcome-content">
+        <h2>Собери свою тренировку</h2>
+        <p>Выбирай банки задач, номера и время. Тренируйся в удобном темпе.</p>
+        <Button asChild size="lg" className="welcome-button"><Link href="/practice">Создать тренировку <ArrowRight/></Link></Button>
+      </div>
+      <div className="welcome-meta">
+        <div className="welcome-count"><span>В банке сейчас</span><strong>{count}</strong><span>{taskWord(count)} для тренировки</span></div>
+        <div className="welcome-count-divider"/>
+        <div className="welcome-meta-row"><span>Предметы · {catalog.subjects.length}</span><span>Банки · {catalog.sources.length}</span></div>
+      </div>
+    </section>
+    <section className="dashboard-section" aria-labelledby="subjects-title">
+      <div className="section-heading"><h2 id="subjects-title">Предметы</h2><span>{catalog.subjects.length} доступно</span></div>
+      <div className="subject-grid">
+        {catalog.subjects.map(subject => {
+          const total = catalog.counts.all.filter(r => r.subjectId === subject.id).reduce((sum,r) => sum+r.count,0);
+          const numbers = new Set(catalog.counts.all.filter(r => r.subjectId === subject.id).map(r=>r.taskNumberId)).size;
+          return <Link key={subject.id} className="subject-card" href={`/practice?subject=${encodeURIComponent(subject.slug)}`}>
+            <SubjectIcon slug={subject.slug}/>
+            <div className="subject-card-info"><h3>{subject.name}</h3><span>{total} {taskWord(total)} · {numbers} {numbers === 1 ? "номер" : "ном."}</span></div>
+            <ArrowRight className="card-arrow" size={20}/>
+          </Link>;
+        })}
+        {!catalog.subjects.length && <p className="muted">Предметы пока отсутствуют.</p>}
+      </div>
+      <p className="source-note"><Layers3 size={16}/> Сейчас используются авторские демонстрационные задания. Официальные банки пока не подключены.</p>
+    </section>
+    <section className="dashboard-section" aria-labelledby="stats-title">
+      <div className="section-heading"><h2 id="stats-title">Мой прогресс</h2><Link className="text-link" href="/profile">Статистика <ArrowRight size={16}/></Link></div>
+      <Stats stats={stats}/>
+      {!guest && <div className="login-prompt"><span>Вход в гостевой профиль сохранит историю тренировок на этом устройстве.</span><form action="/api/guest" method="post"><Button variant="outline" type="submit">Войти как гость</Button></form></div>}
+      {guest && stats?.finished === 0 && <p className="source-note">Здесь появятся данные после завершения первой тренировки.</p>}
+    </section>
+  </>;
 }

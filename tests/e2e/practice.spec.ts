@@ -1,0 +1,66 @@
+import { test, expect } from "@playwright/test";
+
+test("настройка тренировки на мобильном экране", async ({page}) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading",{name:"Подготовка к ЕГЭ"})).toBeVisible();
+  await page.getByRole("link",{name:"Создать тренировку"}).click();
+  await expect(page.getByRole("heading",{name:"Продолжи как гость"})).toBeVisible();
+  await page.getByRole("button",{name:"Войти как гость"}).click();
+  await expect(page.getByRole("heading",{name:"Выбери предмет"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Далее"})).toBeDisabled();
+  await page.getByRole("radio",{name:/Математика/}).check();
+  await page.getByRole("button",{name:"Далее"}).click();
+  await expect(page.getByRole("button",{name:"Далее"})).toBeDisabled();
+  await page.getByRole("button",{name:"Выбрать все"}).click();
+  await expect(page.getByRole("checkbox").first()).toBeChecked();
+  await page.getByRole("button",{name:"Сбросить"}).click();
+  await expect(page.getByRole("button",{name:"Далее"})).toBeDisabled();
+  await page.getByRole("checkbox").first().check();
+  await page.getByRole("button",{name:"Далее"}).click();
+  const quantity = page.getByRole("textbox",{name:"Количество задач №1"});
+  await quantity.fill("100");
+  await expect(page.locator("main").getByRole("alert")).toContainText("Доступно только 8");
+  await expect(page.getByRole("button",{name:"Далее"})).toBeDisabled();
+  await page.getByRole("button",{name:"Поставить максимум"}).click();
+  await expect(quantity).toHaveValue("8");
+  await quantity.fill("5");
+  await page.getByRole("textbox",{name:"Количество задач №2"}).fill("2");
+  await page.getByRole("button",{name:"Далее"}).click();
+  await page.getByRole("radio",{name:"Только задачи с ошибками"}).check();
+  await expect(page.locator("main").getByRole("alert")).toContainText("доступно 0 задач");
+  await expect(page.getByRole("button",{name:"Далее"})).toBeDisabled();
+  await page.getByRole("radio",{name:"Только новые"}).check();
+  const minutes = page.getByLabel("Лимит времени");
+  await expect(minutes).toHaveValue("235");
+  await minutes.fill("0");
+  await expect(page.getByRole("button",{name:"Далее"})).toBeDisabled();
+  await minutes.fill("60");
+  await page.getByRole("radio",{name:"Перемешать"}).check();
+  await page.getByRole("button",{name:"Далее"}).click();
+  await expect(page.getByRole("heading",{name:"Проверь настройки"})).toBeVisible();
+  await expect(page.getByRole("complementary",{name:"Текущая подборка"})).toContainText(/7\s*задач выбрано/);
+  const responsePromise = page.waitForResponse(r => r.url().endsWith("/api/practice/prepare"));
+  await page.getByRole("button",{name:"Подготовить тренировку"}).click();
+  const res = await responsePromise;
+  expect(res.status()).toBe(200);
+  const body = await res.json();
+  expect(body.config.timeLimitMinutes).toBe(60);
+  expect(body.config.quantities.map((row: {count: number}) => row.count)).toEqual([5,2]);
+  expect(JSON.stringify(body)).not.toMatch(/correctAnswer|solutionMarkdown|answerKey/);
+  await expect(page.getByRole("heading",{name:"Подборка готова"})).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  const invalid = await page.request.post("/api/practice/prepare",{headers:{Origin:"http://127.0.0.1:3100"},data:{...body.config,quantities:[{...body.config.quantities[0],count:100}]}});
+  expect(invalid.status()).toBe(409);
+  const injected = await page.request.post("/api/practice/prepare",{headers:{Origin:"http://127.0.0.1:3100"},data:{...body.config,userId:"somebody-else"}});
+  expect(injected.status()).toBe(400);
+});
+
+test("переход к конкретному предмету сохраняется после гостевого входа", async ({page}) => {
+  await page.goto("/");
+  await page.getByRole("link",{name:/Русский язык/}).click();
+  await expect(page.getByRole("heading",{name:"Продолжи как гость"})).toBeVisible();
+  await page.getByRole("button",{name:"Войти как гость"}).click();
+  await expect(page.getByRole("heading",{name:"Выбери банки задач"})).toBeVisible();
+  await expect(page.getByRole("complementary",{name:"Текущая подборка"})).toContainText("Русский язык");
+});
