@@ -1,3 +1,4 @@
+import { startPractice } from "@/lib/session";
 import { NextResponse } from "next/server";
 import { currentGuest } from "@/lib/guest";
 import { getCatalog } from "@/lib/catalog";
@@ -19,6 +20,8 @@ export async function POST(request: Request) {
   const error = validateAvailability(catalog, parsed.data);
   if (error) return response({ error }, 409);
 
-  // Stage 2 validates the configuration. Sessions, timers and answer APIs arrive in stage 3.
-  return response({ ok: true, config: parsed.data });
+  if (parsed.data.feedback !== "end") return response({error:"Доступна проверка в конце."},400);
+  const id = await startPractice(guest.id, parsed.data);
+  if (!id) return response({error:"Количество задач изменилось. Обнови страницу."},409);
+  return response({ok:true,id,config:parsed.data});
 }

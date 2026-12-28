@@ -7,9 +7,9 @@ const subjects = [
   { slug: "russian", name: "Русский язык" },
 ];
 const sources = [
-  { slug: "fipi-demo", name: "ФИПИ — демонстрационный банк", license: "Тестовые данные; не официальный контент" },
-  { slug: "statgrad-demo", name: "СтатГрад — демонстрационный банк", license: "Тестовые данные; не официальный контент" },
-  { slug: "past-exams-demo", name: "ЕГЭ прошлых лет — демонстрационный банк", license: "Тестовые данные; не официальный контент" },
+  { slug: "fipi-demo", name: "Учебный банк 1", license: "Тестовые данные; не официальный контент" },
+  { slug: "statgrad-demo", name: "Учебный банк 2", license: "Тестовые данные; не официальный контент" },
+  { slug: "past-exams-demo", name: "Учебный банк 3", license: "Тестовые данные; не официальный контент" },
 ];
 function hash(value: string) { return createHash("sha256").update(value).digest("hex"); }
 

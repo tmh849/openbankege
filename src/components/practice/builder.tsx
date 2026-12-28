@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronRight, Clock3, Hourglass, Minus, Plus, SlidersHorizontal, TimerOff } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock3, Hourglass, Minus, Plus, SlidersHorizontal, TimerOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SubjectIcon } from "@/components/subject-icon";
 import {
@@ -38,14 +38,14 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
   const [feedback, setFeedback] = useState<PracticeConfig["feedback"]>("end");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const [prepared, setPrepared] = useState(false);
+  
   const headingRef = useRef<HTMLHeadingElement>(null);
   const didMount = useRef(false);
 
   useEffect(() => {
     if (didMount.current) headingRef.current?.focus({ preventScroll: true });
     else didMount.current = true;
-  }, [step, prepared]);
+  }, [step]);
 
   const subject = catalog.subjects.find(s => s.id === subjectId);
   const availableBanks = catalog.sources.filter(s => bankCount(catalog, subjectId, s.id) > 0);
@@ -68,7 +68,7 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
   };
 
   function go(next: number) {
-    setError(""); setPrepared(false); setStep(next);
+    setError("");  setStep(next);
     if (window.innerWidth < 768) window.scrollTo({top: 0, behavior: "auto"});
   }
 
@@ -95,9 +95,9 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
       const response = await fetch("/api/practice/prepare", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parsed.data),
       });
-      const result = await response.json() as { ok?: boolean; error?: string };
+      const result = await response.json() as { ok?: boolean; id?: string; error?: string };
       if (!response.ok || !result.ok) { setError(result.error ?? "Не удалось подготовить тренировку."); return; }
-      setPrepared(true);
+      window.location.assign("/practice/run?id=" + encodeURIComponent(result.id!));
     } catch { setError("Не удалось связаться с сервером. Попробуй ещё раз."); }
     finally { setPending(false); }
   }
@@ -107,17 +107,12 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
     <div className="page-title"><div><h1>Новая тренировка</h1><p>Собери свою подборку заданий ЕГЭ.</p></div></div>
     <nav className="stepper" aria-label="Шаги настройки">
       {stepNames.map((name, i) => <button type="button" className={`step ${i === step ? "current" : i < step ? "done" : ""}`} disabled={i > step || pending} aria-current={i === step ? "step" : undefined} key={name} onClick={() => go(i)}>
-        <span className="step-index">{i < step || prepared ? <Check size={16}/> : i+1}</span><span className="step-name">{name}</span>{i < 4 && <ChevronRight className="step-chevron" size={16}/>}
+        <span className="step-index">{i < step ? <Check size={16}/> : i+1}</span><span className="step-name">{name}</span>{i < 4 && <ChevronRight className="step-chevron" size={16}/>}
       </button>)}
     </nav>
     <div className="builder-grid">
       <section className="panel builder-panel">
-        {prepared ? <div className="prepared-state">
-          <span className="prepared-icon"><CheckCircle2 size={32}/></span>
-          <h2 tabIndex={-1} ref={headingRef}>Подборка готова</h2>
-          <p>Сервер подтвердил доступность выбранных задач. Экран решения будет подключён на следующем этапе. Таймер пока не запущен.</p>
-          <div className="prepared-actions"><Button type="button" onClick={() => go(4)} variant="outline">Изменить настройки</Button><Button asChild><Link href="/">На главную <ArrowRight/></Link></Button></div>
-        </div> : <>
+        <>
           <div className="builder-heading"><span className="step-kicker">Шаг {step + 1} из 5</span><h2 tabIndex={-1} ref={headingRef}>{headings[step]}</h2><p>{descriptions[step]}</p></div>
           {step === 0 && <fieldset className="choices" aria-label="Предмет">
             {catalog.subjects.map(s => {
@@ -182,7 +177,7 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
             {!validQuantity && <div className="notice warning" role="alert"><p>С выбранным фильтром доступно {maxTotal} {taskWord(maxTotal)}. Измени количество или фильтр.</p><div className="notice-actions"><button type="button" onClick={fixQuantities}>Применить доступный максимум</button><button type="button" onClick={() => go(2)}>К количеству</button></div></div>}
             </fieldset>
             <fieldset><legend>Показ ответа</legend><div className="choices compact-choices">
-              {([["end","Только в конце"],["immediate","Сразу после ответа"]] as const).map(([v,label]) => <label key={v} className={`choice ${feedback === v ? "selected" : ""}`}><input type="radio" name="feedback" checked={feedback === v} onChange={() => setFeedback(v)}/><span className="choice-text"><strong>{label}</strong></span></label>)}
+              {([["end","Только в конце"],["immediate","Сразу после ответа (позже)"]] as const).map(([v,label]) => <label key={v} className={`choice ${feedback === v ? "selected" : ""}`}><input type="radio" name="feedback" disabled={v === "immediate"} checked={feedback === v} onChange={() => setFeedback(v)}/><span className="choice-text"><strong>{label}</strong></span></label>)}
             </div></fieldset>
           </div>}
           {step === 4 && <div className="review">
@@ -190,14 +185,14 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
             <div className="review-row"><div><span>Банки задач</span><ul>{chosenBanks.map(s => <li key={s.id}>{s.name}</li>)}</ul></div><button type="button" onClick={() => go(1)}>Изменить</button></div>
             <div className="review-row"><div><span>Задания</span><ul>{numbers.filter(n => parsedCount(n.id) > 0).map(n => <li key={n.id}>№{n.number} · {parsedCount(n.id)} {taskWord(parsedCount(n.id))}</li>)}</ul></div><button type="button" onClick={() => go(2)}>Изменить</button></div>
             <div className="review-row"><div><span>Условия</span><strong>{describeTime(timeMode, config.timeLimitMinutes)} · {order === "number" ? "По номерам" : "Перемешать"}</strong><p>{filterLabels[filter]} · {feedback === "end" ? "Ответы в конце" : "Ответы сразу"}</p></div><button type="button" onClick={() => go(3)}>Изменить</button></div>
-            <div className="notice"><SlidersHorizontal size={19}/><p>На этом этапе можно настроить и проверить подборку. Начать решать её можно будет после подключения экрана тренировки.</p></div>
+            <div className="notice"><SlidersHorizontal size={19}/><p>После старта ответы сохраняются автоматически. Разборы откроются после завершения.</p></div>
           </div>}
           {error && <p className="notice warning" role="alert">{error}</p>}
           <div className="wizard-actions">
             {step > 0 ? <Button type="button" variant="outline" onClick={() => go(step-1)} disabled={pending}><ArrowLeft/> Назад</Button> : <Button asChild variant="outline"><Link href="/"><ArrowLeft/> Назад</Link></Button>}
-            {step < 4 ? <Button type="button" disabled={!canNext} onClick={() => go(step+1)}>Далее <ArrowRight/></Button> : <Button type="button" disabled={!canNext || pending} onClick={prepare}>{pending ? "Проверяем…" : "Подготовить тренировку"} <ArrowRight/></Button>}
+            {step < 4 ? <Button type="button" disabled={!canNext} onClick={() => go(step+1)}>Далее <ArrowRight/></Button> : <Button type="button" disabled={!canNext || pending} onClick={prepare}>{pending ? "Проверяем…" : "Начать тренировку"} <ArrowRight/></Button>}
           </div>
-        </>}
+        </>
       </section>
       <aside className="panel summary-panel" aria-label="Текущая подборка">
         <h2>Твоя подборка</h2>
