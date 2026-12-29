@@ -54,7 +54,7 @@ async function main() {
         const contentHash = hash(statement);
         const task = await prisma.task.upsert({
           where: { sourceId_externalId: { sourceId: source.id, externalId: `${subject.slug}-${i}` } },
-          update: { taskNumberId, statementMarkdown: statement, contentHash, status: TaskStatus.PUBLISHED },
+          update: {},
           create: {
             subjectId: subject.id, taskNumberId, sourceId: source.id,
             externalId: `${subject.slug}-${i}`, statementMarkdown: statement,
@@ -63,7 +63,7 @@ async function main() {
         });
         await prisma.taskAnswerKey.upsert({
           where: { taskId: task.id },
-          update: { correctAnswer: answer, acceptedAnswers: [answer], solutionMarkdown },
+          update: {},
           create: { taskId: task.id, correctAnswer: answer, acceptedAnswers: [answer], solutionMarkdown },
         });
       }

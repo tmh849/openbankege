@@ -1,0 +1,56 @@
+import {test,expect} from "@playwright/test";
+import {randomUUID} from "node:crypto";
+import {sample} from "../../src/lib/bank-format";
+
+test("локальная панель — доступ, проверка, публикация, редактор, архив", async({page})=>{
+  test.skip(!process.env.ADMIN_TEST_KEY,"Отдельный тестовый ключ не задан");
+  test.setTimeout(90000);
+  page.setDefaultTimeout(10000);
+  const post=(data:object)=>page.request.post("/api/admin",{headers:{Origin:"http://127.0.0.1:3100"},data});
+  const read={action:"read",id:randomUUID()};
+  expect((await post(read)).status()).toBe(401);
+  expect((await post({action:"login",key:"wrong"})).status()).toBe(401);
+  await page.goto("/admin");
+  await page.getByLabel("Ключ администратора").fill(process.env.ADMIN_TEST_KEY!);
+  await page.getByRole("button",{name:"Войти в панель"}).click();
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  await button("Импорт JSON").click();
+  const externalId=randomUUID();
+  const row={...sample.tasks[0],externalId,statement:"Найдите $5+2$. Проверка "+externalId};
+  const batch={...sample,tasks:[row]};
+  expect((await post({action:"publish",batch})).status()).toBe(400);
+  const raw=page.getByLabel("JSON",{exact:true});
+  await raw.fill(JSON.stringify({...batch,tasks:[row,row]}));
+  await button("Проверить и посмотреть").click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("Повтор");
+  await page.getByLabel("Выбрать файл").setInputFiles({name:"tasks.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(batch))});
+  await expect(raw).toHaveValue(JSON.stringify(batch));
+  const publish=async()=>{
+    await button("Проверить и посмотреть").click();
+    await expect(button("Опубликовать")).toBeDisabled();
+    await page.getByRole("checkbox").check();
+    await button("Опубликовать").click();
+    await expect(page.getByRole("status")).toContainText("Опубликовано задач");
+  };
+  await publish();
+  expect((await post({action:"preview",batch})).status()).toBe(400);
+  const search=async()=>{
+    await page.getByLabel("Поиск").fill(externalId);await button("Найти").click();
+    await expect(page.locator("article")).toHaveCount(1);
+  };
+  await search();
+  await button("Изменить").click();
+  await page.getByRole("textbox",{name:/^Решение/}).fill("Сложим числа. $5+2=7$.");
+  await publish();
+  await search();
+  page.once("dialog",d=>d.accept());await button("В архив").click();
+  await expect(page.getByRole("status")).toContainText("Задача в архиве");
+  await button("Архив").click();
+  await expect(button("К опубликованным")).toBeVisible();
+  await search();
+  page.once("dialog",d=>d.accept());await button("Восстановить").click();
+  await expect(page.getByRole("status")).toContainText("восстановлена");
+  await button("Выйти").click();
+  await expect(page.getByLabel("Ключ администратора")).toBeVisible();
+  expect((await post(read)).status()).toBe(401);
+});

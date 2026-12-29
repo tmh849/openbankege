@@ -138,7 +138,7 @@ export async function installProfile(db:PrismaClient,subjectId:string){
           answerType:"DECIMAL" as const,status:"PUBLISHED" as const};
         const key={correctAnswer:row.answer,solutionMarkdown:row.solution};
         await tx.task.upsert({where:{sourceId_externalId:{sourceId:source.id,externalId}},
-          create:{...fields,answerKey:{create:key}},update:{...fields,answerKey:{upsert:{create:key,update:key}}}});
+          create:{...fields,answerKey:{create:key}},update:{}});
       }
     }
   },{timeout:60000});

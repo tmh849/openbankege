@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "admin:key": "node scripts/admin-key.mjs",
     "dev": "prisma generate && next dev -H localhost",
     "build": "prisma generate && next build",
     "start": "next start",
