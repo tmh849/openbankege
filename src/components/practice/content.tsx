@@ -14,9 +14,9 @@ function inline(text:string){
 
 function Diagram({src}:{src:string}){
   const dialog=useRef<HTMLDialogElement>(null);
-  const img=<Image src={src} width={360} height={270} unoptimized alt="Чертёж к задаче" className="h-auto w-full object-contain"/>;
+  const img=<Image src={src} width={450} height={420} unoptimized alt="Чертёж к задаче" className="h-auto w-full object-contain"/>;
   return <>
-    <button type="button" className="block w-full max-w-xs cursor-zoom-in" aria-label="Увеличить чертёж" onClick={()=>dialog.current?.showModal()}>{img}</button>
+    <button type="button" className="mx-auto my-6 block w-full max-w-md cursor-zoom-in" aria-label="Увеличить чертёж" onClick={()=>dialog.current?.showModal()}>{img}</button>
     <dialog ref={dialog} className="m-auto w-[94vw] max-w-3xl rounded-xl backdrop:bg-black/50">
       <button type="button" className="block w-full" aria-label="Закрыть чертёж" onClick={()=>dialog.current?.close()}>{img}</button>
     </dialog>
@@ -43,9 +43,8 @@ export function Content({text,images=[]}:{text:string;images?:string[]}){
   return <div className="min-w-0 space-y-3">{blocks}{images.map(src=><Diagram key={src} src={src}/>)}</div>;
 }
 
-export function Statement({task}:{task:{statement:string;images:string[];pdf:string|null}}){
+export function Statement({task}:{task:{statement:string;images:string[]}}){
   return <div className="space-y-3">
     <Content text={task.statement} images={task.images}/>
-    {task.pdf&&<a className="text-blue-700 underline" href={task.pdf} target="_blank" rel="noopener noreferrer">Открыть вариант 2025 года в PDF ↗</a>}
   </div>;
 }

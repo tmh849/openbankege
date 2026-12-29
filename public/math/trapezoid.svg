@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240">
+<path d="M40 195L110 40H360L290 195Z" stroke="#132035" stroke-width="2.4" fill="none"/>
+<path d="M165 195L110 40H360L290 195Z" stroke="#132035" stroke-width="2.4" fill="#4186ff" fill-opacity=".09"/>
+<path d="M103 188v14m125-14v14" stroke="#132035" stroke-width="2"/>
+<g font-family="serif" font-size="24" font-style="italic"><text x="21" y="219">A</text><text x="94" y="30">B</text><text x="363" y="36">C</text><text x="290" y="220">D</text><text x="156" y="221">E</text></g></svg>

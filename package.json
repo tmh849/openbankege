@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -H localhost",
+    "dev": "prisma generate && next dev -H localhost",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint .",
@@ -12,11 +12,11 @@
     "db:down": "docker compose down",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "prisma db seed",
+    "db:seed": "prisma generate && prisma db seed",
     "db:studio": "prisma studio",
     "test": "vitest run tests/unit",
     "test:e2e": "playwright test",
-    "setup": "node scripts/setup.mjs && npm run db:up && prisma generate && prisma migrate deploy && npm run db:seed"
+    "setup": "node scripts/setup.mjs && npm run db:up && prisma migrate deploy && npm run db:seed"
   },
   "dependencies": {
     "@fontsource-variable/golos-text": "^6.0.0",

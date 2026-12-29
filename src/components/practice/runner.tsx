@@ -1,4 +1,5 @@
 "use client";
+import {Sheet,Report} from "./sheet";
 import {Content,Statement} from "./content";
 import {ArrowLeft,ChevronDown,Clock3,Check,X} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
@@ -142,13 +143,14 @@ export function Runner({initial}:{initial:View}){
           className={"size-11 rounded-lg border "+(position===t.position?"ring-2 ring-blue-600 ":"")+(item.marked?"bg-amber-100":item.confirmed?"bg-sky-100":t.opened?"bg-slate-100":"bg-white")}
           onClick={()=>move(t.position)}>{t.position}</button>
       })}</nav>
-      <article className="panel space-y-5 p-5">
-        <p className="muted text-sm">№{task.number} · {task.source}</p>
-        <div className="text-lg"><Statement task={task}/></div>
-        <form className="space-y-3" onSubmit={e=>{e.preventDefault();save()}}>
-          <label htmlFor="answer" className="block">Твой ответ</label>
+      <article className="overflow-hidden rounded-2xl border border-slate-200 bg-[#f7faff]">
+        <Sheet key={task.id} task={task}/>
+        <div className="flex flex-wrap items-end justify-between gap-3 p-5 pt-2 sm:px-8 sm:pb-7">
+        <form className="min-w-0 space-y-2" onSubmit={e=>{e.preventDefault();save()}}>
+          <label htmlFor="answer" className="block font-semibold">Твой ответ</label>
+          <div className="flex flex-wrap items-center gap-2">
           <input key={task.id} id="answer" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false}
-            className="block w-full rounded-lg border p-3 text-base" disabled={locked} readOnly={saved} maxLength={8000}
+            placeholder="Введите ответ…" className="w-52 min-w-0 max-w-full flex-auto rounded-xl border border-blue-300 bg-blue-50 px-4 py-3 text-base focus:bg-white read-only:bg-slate-100" disabled={locked} readOnly={saved} maxLength={8000}
             aria-describedby="answer-format" value={edit.answer}
             onChange={e=>{
               const raw=e.currentTarget.value;
@@ -156,20 +158,20 @@ export function Runner({initial}:{initial:View}){
               setNotice(raw===answer?"":"Недопустимые символы удалены. ");
               if(answer!==edit.answer)change(answer,false);
             }}/>
-          <p id="answer-format" className="muted text-sm">{notice}Только буквы, цифры и запятые без пробелов.</p>
-          <div className="flex flex-wrap justify-between gap-2">
-            <Button type="button" variant="outline" disabled={locked} onClick={skip}>Пропустить</Button>
             {saved&&<Button type="button" variant="outline" disabled={locked} onClick={()=>{
               setEditing(true);setMessage("");
               document.getElementById("answer")?.focus();
             }}>Изменить</Button>}
-            <Button type="submit" className={saved?"bg-gray-200 text-gray-700 disabled:opacity-100":""}
+            <Button type="submit" className={saved?"bg-gray-200 text-gray-700 disabled:opacity-100":"bg-blue-600 hover:bg-blue-700"}
               disabled={locked||saved||!edit.answer}>{saved?"Сохранено":"Сохранить"}</Button>
           </div>
-          {edit.answer&&<small className="muted block">«Пропустить» удалит ответ на эту задачу.</small>}
+          <p id="answer-format" className={notice?"text-sm text-red-700":"sr-only"}>{notice}Только буквы, цифры и запятые без пробелов.</p>
         </form>
+        <Report key={task.id} id={task.id}/>
+        </div>
       </article>
       <div className="flex justify-between"><Button variant="outline" disabled={locked||position===1} onClick={()=>move(position-1)}>Назад</Button>
+        <Button type="button" variant="outline" disabled={locked} onClick={()=>{if(!edit.answer||confirm("Удалить введённый ответ и пропустить задачу?"))skip()}}>Пропустить</Button>
         {position===view.tasks.length
           ?<Button className="bg-gray-600 hover:bg-gray-700" disabled={locked} onClick={finish}>Завершить</Button>
           :<Button disabled={locked} onClick={()=>move(position+1)}>Далее</Button>}</div>

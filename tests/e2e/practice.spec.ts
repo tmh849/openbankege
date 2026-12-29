@@ -77,6 +77,7 @@ test("настройка тренировки на мобильном экран
   await page.getByRole("button",{name:"Далее"}).click();
   await answer.fill("321");
   await expect(page.getByText(/черновик/i)).toHaveCount(0);
+  page.once("dialog",dialog=>dialog.accept());
   await page.getByRole("button",{name:"Пропустить"}).click();
   await expect(page.getByRole("heading",{name:"Задача 3 из 7"})).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("");
@@ -209,8 +210,11 @@ test("профильная математика — задание из откр
   await next.click();
   await next.click();
   await page.getByRole("button",{name:"Начать тренировку"}).click();
-  await expect(page.getByRole("link",{name:/Открыть вариант/})).toHaveAttribute("href",/\.pdf#page=1$/);
-  await expect(page.locator(".katex")).toHaveCount(0);
+  await expect(page.getByText(/Параллелограмм/)).toBeVisible();
+  await expect(page.locator('a[href*=".pdf"]')).toHaveCount(0);
+  await page.getByRole("button",{name:"Увеличить чертёж"}).click();
+  await page.getByRole("button",{name:"Закрыть чертёж"}).click();
+  await expect(page.locator(".katex").first()).toBeVisible();
   await page.getByLabel("Твой ответ").fill("21");
   await page.getByRole("button",{name:"Сохранить"}).click();
   await expect(page.getByRole("button",{name:"Сохранено"})).toBeDisabled();

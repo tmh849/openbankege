@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 260">
+<g fill="none" stroke="#192338" stroke-width="2"><path d="M40 108H248V212H40ZM40 108L112 36H320V140L248 212M248 108L320 36"/>
+<path stroke-dasharray="5 5" d="M40 212L112 140V36M112 140H320"/>
+<g stroke="#366ac2"><ellipse cx="180" cy="72" rx="110.05" ry="34.02" transform="rotate(-6.77 180 72)"/>
+<ellipse cx="180" cy="176" rx="110.05" ry="34.02" transform="rotate(-6.77 180 176)"/>
+<path d="M70.6 84V188M289.4 60V164"/></g></g></svg>

@@ -69,6 +69,6 @@ async function main() {
       }
     }
   }
-  console.log("Профильная математика — 96 задач и 7 разборов по PDF. Русский язык — 60 задач.");
+  console.log("Профильная математика — 96 авторских задач и 8 заданий по материалам ЕГЭ. Русский язык — 60 задач.");
 }
 main().catch((error: unknown) => { console.error(error); process.exitCode = 1; }).finally(async () => prisma.$disconnect());

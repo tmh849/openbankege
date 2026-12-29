@@ -133,7 +133,7 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
               </label>)}
               {!availableBanks.length && <p className="muted">Для выбранного предмета пока нет доступных задач.</p>}
             </fieldset>
-            <p className="helper-text">{subject?.slug==="math-profile"?"Для банка «ЕГЭ 2025» условия открываются в отдельном PDF. В авторском банке всё доступно на сайте.":"Здесь показаны активные банки с опубликованными задачами."}</p>
+            <p className="helper-text">{subject?.slug==="math-profile"?"Условия, чертежи и ответы доступны прямо в тренировке.":"Здесь показаны активные банки с опубликованными задачами."}</p>
           </>}
           {step === 2 && <>
             <div className="selection-bar"><span><strong>Выбрано {total}</strong> из {maxTotal}</span><div><button type="button" onClick={() => setQuantities(Object.fromEntries(numbers.map(n => [n.id,String(maxFor(n.id))])))}>Взять все</button><button type="button" onClick={() => setQuantities({})}>Сбросить</button></div></div>

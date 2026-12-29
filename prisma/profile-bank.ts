@@ -79,8 +79,24 @@ export function guide():Problem[]{
     [9,"105",f`Подстановка даёт $16t^2+60t-154=0$. После деления на 2 получаем $(4t-7)(2t+11)=0$. Положительный корень равен $7/4$ часа. Умножаем на 60 и получаем 105 минут.`],
     [10,"14",f`За один час выполняется доля заказа $\frac1{42}+\frac1{21}=\frac3{42}=\frac1{14}$. Следовательно, на весь заказ уйдёт 14 часов.`]
   ];
-  return rows.map(([number,answer,solution])=>({number,answer,solution,variant:"Открытый вариант",statement:"Откройте в PDF задание №"+number+" на странице "+(number<=3?1:2)+". Введите ответ здесь."}));
+  const statements:Record<number,string>={
+    1:f`Параллелограмм $ABCD$ имеет площадь 28. Сторону $AD$ разделили пополам точкой $E$. Вычислите площадь четырёхугольника $EBCD$.`,
+    2:f`Для $\vec a=(2;1)$ и $\vec b=(2;-4)$ вычислите $(\vec a+\vec b)\cdot(7\vec a-\vec b)$.`,
+    3:f`Цилиндр высотой 2 и радиусом 2 касается всех шести граней прямоугольного параллелепипеда. Чему равен объём этого параллелепипеда?`,
+    4:"Перед каждой из трёх игр жребий с равными шансами определяет, какая команда подаёт первой. Жеребьёвки независимы. Какова вероятность, что наша команда получит первую подачу ровно во второй игре, а в первой и третьей начнёт соперник?",
+    5:"Три лампы работают независимо друг от друга. Каждая с вероятностью 0,5 выйдет из строя за год. С какой вероятностью к концу года останется хотя бы одна исправная лампа?",
+    9:f`Расстояние от города в километрах через $t$ часов движения равно $s=60t+16t^2$. За сколько минут мотоциклист удалится от города на 154 км?`,
+    10:"Два мастера работают с постоянной скоростью. На весь заказ первому нужно 42 часа, второму — 21 час. Сколько часов займёт работа, если они начнут одновременно и будут работать вместе?"
+  };
+  return rows.map(([number,answer,solution])=>({number,answer,solution,variant:"Открытый вариант",statement:statements[number],
+    image:number===1?"/math/trapezoid.svg":number===3?"/math/cylinder.svg":undefined}));
 }
+
+export const reserve:Problem={
+  number:1,variant:"Резерв",statement:f`В четырёхугольник $ABCD$ вписана окружность, $AB=10$, $BC=11$ и $CD=15$. Найдите четвёртую сторону четырёхугольника.`,
+  image:"/math/incircle.svg",answer:"14",
+  solution:f`Из каждой вершины к окружности проведены две касательные. Отрезки от вершины до точек касания равны. Поэтому суммы противоположных сторон одинаковы. Из $AB+CD=BC+AD$ получаем $AD=10+15-11=14$.`
+};
 
 export function validate(rows:Problem[]){
   const seen=new Set<string>();
@@ -100,7 +116,8 @@ export function validate(rows:Problem[]){
 export async function installProfile(db:PrismaClient,subjectId:string){
   const banks=[
     {slug:"profile-original",name:"Авторские задачи · часть 1",url:null,rows:training(),year:null},
-    {slug:"profile-guide-2025",name:"ЕГЭ 2025 · по PDF",url:guideUrl,rows:guide(),year:2025}
+    {slug:"profile-guide-2025",name:"ЕГЭ 2025 · адаптированные задания",url:guideUrl,rows:guide(),year:2025},
+    {slug:"profile-reserve-2023",name:"ЕГЭ 2023 (резерв)",url:null,rows:[reserve],year:2023}
   ];
   validate(banks.flatMap(b=>b.rows));
   await db.$transaction(async tx=>{
@@ -112,7 +129,7 @@ export async function installProfile(db:PrismaClient,subjectId:string){
       numbers.push(await tx.taskNumber.upsert({where:{subjectId_number:{subjectId,number}},update:fields,create:{subjectId,number,...fields}}));
     }
     for(const {slug,name,url,rows,year} of banks){
-      const source=await tx.source.upsert({where:{slug},update:{name,url},create:{slug,name,url,license:year?"Авторские разборы, условия только по ссылке":"Авторские задачи OpenBankEGE"}});
+      const source=await tx.source.upsert({where:{slug},update:{name,url},create:{slug,name,url,license:year?"Авторские разборы":"Авторские задачи OpenBankEGE"}});
       for(const row of rows){
         const externalId=slug+"-"+row.variant+"-"+row.number;
         const contentHash=createHash("sha256").update(row.statement.replace(/\s+/g," ")).digest("hex");

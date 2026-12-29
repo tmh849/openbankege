@@ -52,7 +52,7 @@ export async function sessionView(userId:string,input:Action){
       subject:{select:{name:true}},pauses:true,
       sessionTasks:{orderBy:{position:"asc"},include:{
         attempts:{orderBy:{createdAt:"desc"},take:1,select:{id:true,userAnswer:true}},
-        task:{select:{statementMarkdown:true,statementImages:true,answerType:true,taskNumber:{select:{number:true,maxScore:true}},source:{select:{name:true,slug:true,url:true}},year:true,variantInfo:true}}
+        task:{select:{statementMarkdown:true,statementImages:true,answerType:true,taskNumber:{select:{number:true,maxScore:true}},source:{select:{name:true}},year:true,variantInfo:true}}
       }}
     }});
     const now=new Date(), rows=s.sessionTasks;
@@ -123,7 +123,6 @@ export async function sessionView(userId:string,input:Action){
     const elapsed=Math.max(0,end-+s.startedAt-s.pauses.reduce((sum,p)=>sum+ +(p.resumedAt??now)- +p.pausedAt,0));
     const tasks=rows.map(r=>({id:r.id,position:r.position,number:r.task.taskNumber.number,
       images:z.array(z.string().regex(/^\/math\/[a-z0-9-]+\.(svg|png|webp)$/)).catch([]).parse(r.task.statementImages),
-      pdf:r.task.source.slug==="profile-guide-2025"&&r.task.source.url?.startsWith("https://synergy.ru/")?r.task.source.url+"#page="+(r.task.taskNumber.number<=3?1:2):null,
       statement:r.task.statementMarkdown,type:r.task.answerType,source:r.task.source.name,year:r.task.year,variant:r.task.variantInfo,
       confirmed:confirmed.has(r.id),maxScore:r.task.taskNumber.maxScore,marked:r.markedForReview,opened:r.state!=="NOT_OPENED",answer:String(r.attempts[0]?.userAnswer??""),spent:r.timeSpentSeconds}));
     const solutions:Record<string,{answer:string;solution:string;correct:boolean|null;score:number}>={};
