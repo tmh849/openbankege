@@ -1,3 +1,4 @@
+import {imagePath} from "./bank-format";
 import {matches} from "./grade";
 import { randomInt } from "node:crypto";
 import {actionSchemaClient} from "./draft";
@@ -122,7 +123,7 @@ export async function sessionView(userId:string,input:Action){
     const end=+(s.endedAt??at);
     const elapsed=Math.max(0,end-+s.startedAt-s.pauses.reduce((sum,p)=>sum+ +(p.resumedAt??now)- +p.pausedAt,0));
     const tasks=rows.map(r=>({id:r.id,position:r.position,number:r.task.taskNumber.number,
-      images:z.array(z.string().regex(/^\/math\/[a-z0-9-]+\.(svg|png|webp)$/)).catch([]).parse(r.task.statementImages),
+      images:z.array(imagePath).catch([]).parse(r.task.statementImages),
       statement:r.task.statementMarkdown,type:r.task.answerType,source:r.task.source.name,year:r.task.year,variant:r.task.variantInfo,
       confirmed:confirmed.has(r.id),maxScore:r.task.taskNumber.maxScore,marked:r.markedForReview,opened:r.state!=="NOT_OPENED",answer:String(r.attempts[0]?.userAnswer??""),spent:r.timeSpentSeconds}));
     const solutions:Record<string,{answer:string;solution:string;correct:boolean|null;score:number}>={};

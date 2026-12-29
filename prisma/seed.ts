@@ -21,7 +21,7 @@ async function main() {
   }));
   const sourceRows = [];
   for (const source of sources) sourceRows.push(await prisma.source.upsert({
-    where: { slug: source.slug }, update: { name: source.name, license: source.license, isActive: true }, create: source,
+    where: { slug: source.slug }, update: {}, create: source,
   }));
 
   for (const subject of subjectRows) {

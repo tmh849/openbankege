@@ -1,3 +1,4 @@
+import {manage,operations} from "@/lib/admin-tools";
 import {createHash,timingSafeEqual} from "node:crypto";
 import {NextRequest,NextResponse} from "next/server";
 import {SignJWT,jwtVerify} from "jose";
@@ -8,6 +9,8 @@ import {writeBank,BankError} from "@/lib/bank-write";
 const cookie="ege_admin";
 const edit=z.strictObject({id:z.uuid(),updatedAt:z.iso.datetime()});
 const input=z.discriminatedUnion("action",[
+  z.strictObject({action:z.literal("manage"),change:operations}),
+  z.strictObject({action:z.literal("reports"),page:z.int().min(0).max(100000),closed:z.boolean()}),
   z.strictObject({action:z.literal("login"),key:z.string().max(120)}),
   z.strictObject({action:z.literal("logout")}),
   z.strictObject({action:z.literal("list"),page:z.int().min(0).max(100000),query:z.string().max(160),subject:z.string().max(100),source:z.string().max(100),archive:z.boolean(),number:z.int().min(0).max(999)}),
@@ -55,19 +58,30 @@ export async function POST(request:NextRequest){
   const actorId=session?.payload.sub;
   if(!actorId||!await prisma.user.findFirst({where:{id:actorId,role:"ADMIN",isGuest:false},select:{id:true}}))return error("Войдите в панель",401);
   try{
+    if(p.action==="manage")return reply(await manage(actorId,p.change));
+    if(p.action==="reports"){
+      const where={status:{in:p.closed?["RESOLVED" as const,"REJECTED" as const]:["OPEN" as const,"REVIEWING" as const]}};
+      const [count,items]=await Promise.all([prisma.taskReport.count({where}),prisma.taskReport.findMany({
+        where,take:15,skip:p.page*15,orderBy:{createdAt:"desc"},
+        select:{id:true,comment:true,reason:true,status:true,createdAt:true,task:{select:{id:true,status:true,externalId:true,statementMarkdown:true,taskNumber:{select:{number:true}}}}}
+      })]);
+      return reply({count,items});
+    }
     if(p.action==="list"){
       const where={status:p.archive?"ARCHIVED" as const:"PUBLISHED" as const,externalId:{not:null},
         ...(p.subject?{subject:{slug:p.subject}}:{}),...(p.source?{source:{slug:p.source}}:{}),
         ...(p.number?{taskNumber:{number:p.number}}:{}),
         ...(p.query?{OR:[{statementMarkdown:{contains:p.query,mode:"insensitive" as const}},{externalId:{contains:p.query,mode:"insensitive" as const}}]}:{})};
-      const [subjects,sources,count,rows,log]=await Promise.all([
-        prisma.subject.findMany({where:{isActive:true},select:{slug:true,name:true,taskNumbers:{select:{number:true,title:true,answerType:true},orderBy:{number:"asc"}}},orderBy:{name:"asc"}}),
-        prisma.source.findMany({where:{isActive:true},select:{slug:true,name:true,license:true,url:true},orderBy:{name:"asc"}}),
+      const [subjects,sources,count,rows,log,totals,unresolved]=await Promise.all([
+        prisma.subject.findMany({where:{isActive:true},select:{id:true,slug:true,name:true,taskNumbers:{select:{id:true,number:true,title:true,answerType:true},orderBy:{number:"asc"}}},orderBy:{name:"asc"}}),
+        prisma.source.findMany({select:{id:true,isActive:true,_count:{select:{tasks:true}},slug:true,name:true,license:true,url:true},orderBy:{name:"asc"}}),
         prisma.task.count({where}),
-        prisma.task.findMany({where,take:15,skip:p.page*15,orderBy:[{updatedAt:"desc"},{id:"asc"}],select:{id:true,updatedAt:true,statementMarkdown:true,externalId:true,source:{select:{name:true}},subject:{select:{name:true}},taskNumber:{select:{number:true}}}}),
-        prisma.auditLog.findMany({orderBy:{createdAt:"desc"},take:8,select:{id:true,action:true,createdAt:true,metadata:true}})
+        prisma.task.findMany({where,take:15,skip:p.page*15,orderBy:[{updatedAt:"desc"},{id:"asc"}],select:{id:true,updatedAt:true,difficulty:true,topics:true,statementMarkdown:true,externalId:true,source:{select:{name:true}},subject:{select:{name:true}},taskNumber:{select:{number:true}}}}),
+        prisma.auditLog.findMany({orderBy:{createdAt:"desc"},take:8,select:{id:true,action:true,createdAt:true,metadata:true}}),
+        prisma.task.groupBy({by:["subjectId","taskNumberId","sourceId"],where:{status:"PUBLISHED",subject:{isActive:true},source:{isActive:true},answerKey:{is:{solutionMarkdown:{not:""}}}},_count:{_all:true}}),
+        prisma.taskReport.count({where:{status:{in:["OPEN","REVIEWING"]}}}),
       ]);
-      return reply({subjects,sources,count,rows,log});
+      return reply({subjects,sources,count,rows,log,totals,unresolved});
     }
     if(p.action==="read"){
       const t=await prisma.task.findFirst({where:{id:p.id,status:"PUBLISHED",externalId:{not:null}},include:{subject:true,taskNumber:true,source:true,answerKey:true}});

@@ -1,25 +1,33 @@
 "use client";
+import {Editor} from "./editor";
+import {Banks,Bulk,Coverage,Inbox,type Reports} from "./sections";
 import {useEffect,useState} from "react";
 import {Archive,ArrowLeft,Download,LogOut,Plus,Upload,LockKeyhole} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Content} from "@/components/practice/content";
 import {parseBatch,sample,type Batch,type Entry} from "@/lib/bank-format";
 
-type Edit={id:string;updatedAt:string};
-type Row=Edit&{statementMarkdown:string;externalId:string;source:{name:string};subject:{name:string};taskNumber:{number:number}};
-type Catalog={
+export type Edit={id:string;updatedAt:string};
+type Row=Edit&{difficulty:number;topics:string[];statementMarkdown:string;externalId:string;source:{name:string};subject:{name:string};taskNumber:{number:number}};
+export type Catalog={
+  unresolved:number;totals:{subjectId:string;taskNumberId:string;sourceId:string;_count:{_all:number}}[];
   rows:Row[];count:number;
-  subjects:{name:string;slug:string;taskNumbers:{number:number;title:string;answerType:Entry["type"]}[]}[];
-  sources:{name:string;slug:string;url?:string;license?:string}[];
+  subjects:{id:string;name:string;slug:string;taskNumbers:{id:string;number:number;title:string;answerType:Entry["type"]}[]}[];
+  sources:{id:string;isActive:boolean;_count:{tasks:number};name:string;slug:string;url?:string;license?:string}[];
   log:{id:string;action:string;createdAt:string;metadata?:{count?:number}}[]
 };
 type Preview={ticket:string;batch:Batch};
 const initial={page:0,subject:"",source:"",query:"",archive:false,number:0};
 const control="block min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-normal disabled:bg-slate-100";
-const actions:Record<string,string>={IMPORT:"Публикация",EDIT:"Редактирование",RESTORE:"Восстановление",ARCHIVE:"Архивирование"};
+const actions:Record<string,string>={CREATE:"Создание банка",RENAME:"Переименование банка",HIDE:"Отключение банка",SHOW:"Включение банка",DELETE:"Удаление банка",REPORT:"Статус жалобы",MODIFY:"Групповая правка",IMPORT:"Публикация",EDIT:"Редактирование",RESTORE:"Восстановление",ARCHIVE:"Архивирование"};
 const blank=():Entry=>({...sample.tasks[0],statement:"",answer:"",solution:"",externalId:""});
 
 export default function Admin(){
+  const [tab,setTab]=useState("Задания");
+  const [reports,setReports]=useState<Reports>({count:0,items:[]});
+  const [closed,setClosed]=useState(false);
+  const [reportPage,setReportPage]=useState(0);
+  const [selected,setSelected]=useState<string[]>([]);
   const [data,setData]=useState<Catalog>();
   const [filter,setFilter]=useState(initial);
   const [busy,setBusy]=useState(false);
@@ -35,7 +43,7 @@ export default function Admin(){
   const [checked,setChecked]=useState(false);
 
   function reset(){
-    setEdit(undefined);setPreview(undefined);setMode("list");setRaw("");setEntry(blank());setSource("author");
+    setTab("Задания");setSelected([]);setReports({count:0,items:[]});setEdit(undefined);setPreview(undefined);setMode("list");setRaw("");setEntry(blank());setSource("author");
     setIndex(0);setChecked(false);setMessage("");setError("");
   }
   async function api<T,>(payload:object):Promise<T>{
@@ -53,7 +61,7 @@ export default function Admin(){
   async function list(params=initial){
     const result=await api<Catalog>({action:"list",...params});
     if(!result.rows.length&&params.page>0)return list({...params,page:0});
-    setData(result);setFilter(params);
+    setSelected([]);setData(result);setFilter(params);
   }
   useEffect(()=>{
     void run(()=>list());
@@ -78,7 +86,34 @@ export default function Admin(){
 
   const numbers=data.subjects.find(s=>s.slug===entry.subject)?.taskNumbers??[];
   const sourceInfo=data.sources.find(s=>s.slug===source);
-  function open(row:Row){
+  async function loadReports(page:number,closed:boolean):Promise<void>{
+    const inbox=await api<Reports>({action:"reports",page,closed});
+    if(page&&!inbox.items.length)return loadReports(0,closed);
+    setClosed(closed);setReports(inbox);setReportPage(page);
+  }
+  function manage(change:object,message:string){
+    void run(async()=>{
+      await api({action:"manage",change});
+      await list(tab==="Банки"?initial:filter);
+      if(tab==="Жалобы")await loadReports(reportPage,closed);
+      setMessage(message);
+    });
+  }
+  function upload(file:File){
+    void run(async()=>{
+      if(file.size>3145728)throw Error("Размер файла превышает 3 МБ");
+      const base64=await new Promise<string>((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(String(reader.result).split(",")[1]);
+        reader.onerror=()=>reject(Error("Не удалось прочитать файл"));
+        reader.readAsDataURL(file);
+      });
+      const {path}=await api<{path:string}>({action:"manage",change:{op:"image",base64}});
+      if(entry.images.includes(path))throw Error("Рисунок уже добавлен");
+      setEntry({...entry,images:[...entry.images,path]});
+    });
+  }
+  function open(row:{id:string}){
     void run(async()=>{
       const record=await api<{edit:Edit;entry:Entry;source:string}>({action:"read",id:row.id});
       reset();setEntry(record.entry);setSource(record.source);setEdit(record.edit);setMode("form");window.scrollTo(0,0);
@@ -119,7 +154,13 @@ export default function Admin(){
     </div>
     {notice}
     <fieldset disabled={busy} className="space-y-4">
-      {mode==="list"?<>
+      {mode==="list"&&<nav aria-label="Управление" className="flex flex-wrap gap-1 border-b border-slate-200 pb-2">
+        {["Задания","Банки","Жалобы","Статистика"].map(name=><button type="button" className="rounded-lg px-3 py-3 text-sm font-medium text-slate-600 aria-pressed:bg-blue-100 aria-pressed:text-blue-800" key={name} aria-pressed={tab===name} onClick={()=>{
+          setError("");setMessage("");setTab(name);setSelected([]);
+          if(name==="Жалобы")void run(()=>loadReports(0,false));
+        }}>{name}{name==="Жалобы"&&data.unresolved>0?" · "+data.unresolved:""}</button>)}
+      </nav>}
+      {tab==="Банки"?<Banks data={data} manage={manage}/>:tab==="Статистика"?<Coverage data={data}/>:tab==="Жалобы"?<Inbox reports={reports} page={reportPage} closed={closed} load={(p,c)=>void run(()=>loadReports(p,c))} manage={manage} open={id=>open({id})}/>:mode==="list"?<>
         <div className="flex flex-wrap gap-2">
           <Button onClick={()=>{reset();setMode("form");setEntry({...blank(),externalId:crypto.randomUUID()})}}><Plus/>Добавить задачу</Button>
           <Button variant="outline" onClick={()=>{reset();setMode("import")}}><Upload/>Импорт JSON</Button>
@@ -134,12 +175,14 @@ export default function Admin(){
             <Button>Найти</Button><Button type="button" variant="ghost" onClick={()=>void run(()=>list({...initial,archive:filter.archive}))}>Сбросить</Button>
           </div>
         </form>
+        {!!data.rows.length&&<Bulk manage={manage} selected={data.rows.filter(r=>selected.includes(r.id)).map(({id,updatedAt})=>({id,updatedAt}))} archive={filter.archive} all={selected.length===data.rows.length} select={()=>setSelected(selected.length===data.rows.length?[]:data.rows.map(r=>r.id))}/>}
         <div className="panel divide-y divide-slate-100">
           <h2 className="p-4 font-semibold">{filter.archive?"В архиве":"Опубликовано"} · {data.count}</h2>
           {data.rows.map(r=><article key={r.id} className="flex flex-wrap items-center gap-3 p-4">
+            <input type="checkbox" aria-label={"Выбрать "+r.externalId} checked={selected.includes(r.id)} onChange={()=>setSelected(prev=>prev.includes(r.id)?prev.filter(id=>id!==r.id):[...prev,r.id])}/>
             <div className="min-w-0 flex-[1_1_300px]"><p className="text-sm text-blue-700">№ {r.taskNumber.number} · {r.source.name}</p>
               <p className="line-clamp-2 break-words py-1">{r.statementMarkdown}</p>
-              <small className="muted break-all">{r.subject.name} · {r.externalId}</small>
+              <small className="muted break-all">{r.subject.name} · Сложность {r.difficulty} из 5 · {r.topics.length?r.topics.join(", ")+" · ":""}{r.externalId}</small>
             </div>
             <div className="flex">{!filter.archive&&<Button variant="outline" onClick={()=>open(r)}>Изменить</Button>}
             <Button variant="ghost" onClick={()=>toggle(r)}>{filter.archive?"Восстановить":"В архив"}</Button></div>
@@ -183,15 +226,14 @@ export default function Admin(){
               const n=numbers.find(n=>n.number===Number(e.target.value));
               if(n)setEntry({...entry,number:n.number,title:n.title,type:n.answerType});
             }}>{numbers.map(n=><option value={n.number} key={n.number}>№ {n.number} · {n.title}</option>)}</select></label>
-            <label>Банк<input className={control} value={sourceInfo?.name??"Авторский банк"} readOnly/></label>
+            <label>Банк<select className={control} value={source} disabled={!!edit} onChange={e=>setSource(e.target.value)}>
+              {!data.sources.some(s=>s.slug==="author")&&<option value="author">Авторский банк</option>}
+              {data.sources.filter(s=>s.isActive||s.slug===source).map(s=><option disabled={!s.isActive} key={s.slug} value={s.slug}>{s.name}{!s.isActive?" (отключён)":""}</option>)}
+            </select></label>
             <label>Внешний ID<input className={control} disabled={!!edit} value={entry.externalId} onChange={e=>setEntry({...entry,externalId:e.target.value})}/></label>
             <label>Год<input className={control} type="number" value={entry.year??""} onChange={e=>setEntry({...entry,year:Number(e.target.value)||undefined})}/></label>
             <label>Вариант<input className={control} value={entry.variant??""} onChange={e=>setEntry({...entry,variant:e.target.value||undefined})}/></label>
-            <label className="sm:col-span-2">Условие<textarea className={control} rows={4} value={entry.statement} onChange={e=>setEntry({...entry,statement:e.target.value})}/></label>
-            <label>Чертежи через запятую<input className={control} placeholder="/math/median.svg" value={entry.images.join(",")} onChange={e=>setEntry({...entry,images:e.target.value?e.target.value.split(",").map(v=>v.trim()):[]})}/></label>
-            <label>Правильный ответ<input className={control} value={entry.answer} onChange={e=>setEntry({...entry,answer:e.target.value})}/></label>
-            <label className="sm:col-span-2">Решение<textarea className={control} rows={5} value={entry.solution} onChange={e=>setEntry({...entry,solution:e.target.value})}/></label>
-            <p className="muted text-sm sm:col-span-2">Формулы записывайте между знаками $, например $x^2$. Для чертежей укажите файлы из public/math.</p>
+            <Editor entry={entry} setEntry={setEntry} upload={upload}/>
           </div>}
           <Button onClick={validate} disabled={busy||mode==="import"&&!raw.trim()}>Проверить и посмотреть</Button>
         </>}

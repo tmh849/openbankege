@@ -129,7 +129,7 @@ export async function installProfile(db:PrismaClient,subjectId:string){
       numbers.push(await tx.taskNumber.upsert({where:{subjectId_number:{subjectId,number}},update:fields,create:{subjectId,number,...fields}}));
     }
     for(const {slug,name,url,rows,year} of banks){
-      const source=await tx.source.upsert({where:{slug},update:{name,url},create:{slug,name,url,license:year?"Авторские разборы":"Авторские задачи OpenBankEGE"}});
+      const source=await tx.source.upsert({where:{slug},update:{},create:{slug,name,url,license:year?"Авторские разборы":"Авторские задачи OpenBankEGE"}});
       for(const row of rows){
         const externalId=slug+"-"+row.variant+"-"+row.number;
         const contentHash=createHash("sha256").update(row.statement.replace(/\s+/g," ")).digest("hex");

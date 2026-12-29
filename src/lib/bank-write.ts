@@ -11,7 +11,7 @@ export function fingerprint(statement:string,images:string[]){
   return createHash("sha256").update((statement.trim()+images.join("|")).normalize("NFC").replace(/\s+/g," ")).digest("hex");
 }
 function checkTask(t:Entry){
-  for(const image of t.images)if(!existsSync("public"+image))fail("Нет файла "+image);
+  for(const image of t.images)if(!existsSync(image.startsWith("/media/")?".bank-images/"+image.slice(7):"public"+image))fail("Нет файла "+image);
   for(const text of [t.statement,t.solution]){
     if(text.includes("\0"))fail("Недопустимый символ");
     for(const line of text.split("\n")){
