@@ -41,7 +41,7 @@ export default async function HomePage() {
         })}
         {!catalog.subjects.length && <p className="muted">Предметы пока отсутствуют.</p>}
       </div>
-      <p className="source-note"><Layers3 size={16}/> Сейчас используются авторские демонстрационные задания. Официальные банки пока не подключены.</p>
+      <p className="source-note"><Layers3 size={16}/> Профильная математика — авторские задания и разборы по открытому варианту 2025 года. Русский язык — учебные примеры.</p>
     </section>
     <section className="dashboard-section" aria-labelledby="stats-title">
       <div className="section-heading"><h2 id="stats-title">Мой прогресс</h2><Link className="text-link" href="/profile">Статистика <ArrowRight size={16}/></Link></div>

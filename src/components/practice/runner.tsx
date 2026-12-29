@@ -1,4 +1,5 @@
 "use client";
+import {Content,Statement} from "./content";
 import {ArrowLeft,ChevronDown,Clock3,Check,X} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -143,7 +144,7 @@ export function Runner({initial}:{initial:View}){
       })}</nav>
       <article className="panel space-y-5 p-5">
         <p className="muted text-sm">№{task.number} · {task.source}</p>
-        <p className="whitespace-pre-wrap text-lg">{task.statement}</p>
+        <div className="text-lg"><Statement task={task}/></div>
         <form className="space-y-3" onSubmit={e=>{e.preventDefault();save()}}>
           <label htmlFor="answer" className="block">Твой ответ</label>
           <input key={task.id} id="answer" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false}
@@ -260,9 +261,9 @@ function Results({view}:{view:View}){
             </div>
             <div id={panelId} hidden={!open} className="space-y-3 bg-blue-50/60 p-4 sm:p-6">
               <p className="muted text-sm">Задание №{t.number} · Полученные баллы — {result.score}/{t.maxScore} · {[t.source,t.year,t.variant].filter(Boolean).join(" · ")}</p>
-              <p className="whitespace-pre-wrap break-words">{t.statement}</p>
+              <Statement task={t}/>
               <h3 className="font-semibold">Решение</h3>
-              <p className="whitespace-pre-wrap break-words">{result.solution}</p>
+              <Content text={result.solution}/>
             </div>
         </article>
       })}

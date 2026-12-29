@@ -1,3 +1,4 @@
+import {installProfile} from "./profile-bank";
 import { PrismaClient, AnswerType, TaskStatus } from "@prisma/client";
 import { createHash } from "node:crypto";
 
@@ -24,6 +25,7 @@ async function main() {
   }));
 
   for (const subject of subjectRows) {
+    if(subject.slug==="math-profile"){await installProfile(prisma,subject.id); continue;}
     const number = await prisma.taskNumber.upsert({
       where: { subjectId_number: { subjectId: subject.id, number: 1 } },
       update: { title: subject.slug === "russian" ? "Орфоэпические нормы" : "Вычисления и преобразования", answerType: AnswerType.INTEGER },
@@ -34,16 +36,6 @@ async function main() {
         answerType: AnswerType.INTEGER,
       },
     });
-    const mathNumbers = subject.slug === "math-profile"
-      ? await Promise.all([
-        { number: 2, title: "Линейные уравнения", topic: "Алгебра" },
-        { number: 3, title: "Проценты", topic: "Вычисления" },
-      ].map(({ number, title, topic }) => prisma.taskNumber.upsert({
-        where: { subjectId_number: { subjectId: subject.id, number } },
-        update: { title, topic, answerType: AnswerType.INTEGER },
-        create: { subjectId: subject.id, number, title, topic, answerType: AnswerType.INTEGER },
-      })))
-      : [];
     for (let bankIndex = 0; bankIndex < sourceRows.length; bankIndex++) {
       const source = sourceRows[bankIndex];
       for (let i = 1; i <= 20; i++) {
@@ -55,32 +47,10 @@ async function main() {
         const c = (a + 7) % 10;
         const choices = [wrong[b], wrong[c]];
         choices.splice(n % 3, 0, words[a]);
-        const russian = subject.slug === "russian";
-        let statement = russian
-          ? "В каком слове ударение указано верно? Запишите номер. " + choices.map((w,j) => (j+1) + ") " + w).join("  ")
-          : `Вычислите (${i} + ${bankIndex+2}) × ${bankIndex+3}.`;
-        let answer = String(russian ? n % 3 + 1 : (i+bankIndex+2)*(bankIndex+3));
-        let solutionMarkdown = russian
-          ? `Верно — ${words[a]}. В остальных словах ударение ставится так — ${words[b]}, ${words[c]}.`
-          : `Сначала складываем числа в скобках и получаем ${i+bankIndex+2}. Умножаем на ${bankIndex+3} и получаем ${answer}.`;
-        let taskNumberId = number.id;
-        if (!russian && i >= 9 && i <= 14) {
-          taskNumberId = mathNumbers[0].id;
-          const coefficient = bankIndex + 2;
-          const offset = i + bankIndex;
-          const x = i * 2 + bankIndex;
-          const rhs = coefficient * x + offset;
-          statement = `Решите уравнение ${coefficient}x + ${offset} = ${rhs}.`;
-          answer = String(x);
-          solutionMarkdown = `Перенесём ${offset} в правую часть: ${coefficient}x = ${rhs - offset}. Разделим обе части на ${coefficient}: x = ${answer}.`;
-        } else if (!russian && i >= 15) {
-          taskNumberId = mathNumbers[1].id;
-          const percent = 5 * (bankIndex + 1);
-          const base = i * 100;
-          statement = `Найдите ${percent}% от числа ${base}.`;
-          answer = String(base * percent / 100);
-          solutionMarkdown = `Разделим ${base} на 100 и умножим на ${percent}. Получим ${answer}.`;
-        }
+        const statement = "В каком слове ударение указано верно? Запишите номер. " + choices.map((w,j) => (j+1) + ") " + w).join("  ");
+        const answer = String(n % 3 + 1);
+        const solutionMarkdown = `Верно — ${words[a]}. В остальных словах ударение ставится так — ${words[b]}, ${words[c]}.`;
+        const taskNumberId = number.id;
         const contentHash = hash(statement);
         const task = await prisma.task.upsert({
           where: { sourceId_externalId: { sourceId: source.id, externalId: `${subject.slug}-${i}` } },
@@ -99,6 +69,6 @@ async function main() {
       }
     }
   }
-  console.log(`Seed complete: ${subjectRows.length} subjects, ${sourceRows.length} banks, ${subjectRows.length * sourceRows.length * 20} demo tasks.`);
+  console.log("Профильная математика — 96 задач и 7 разборов по PDF. Русский язык — 60 задач.");
 }
 main().catch((error: unknown) => { console.error(error); process.exitCode = 1; }).finally(async () => prisma.$disconnect());

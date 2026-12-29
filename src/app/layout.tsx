@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "katex/dist/katex.min.css";
 import "@fontsource-variable/golos-text";
 import "./globals.css";
 import { currentGuest } from "@/lib/guest";

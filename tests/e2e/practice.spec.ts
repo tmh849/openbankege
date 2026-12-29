@@ -15,9 +15,9 @@ test("настройка тренировки на мобильном экран
   await expect(page.getByRole("checkbox").first()).toBeChecked();
   await page.getByRole("button",{name:"Сбросить"}).click();
   await expect(page.getByRole("button",{name:"Далее"})).toBeDisabled();
-  await page.getByRole("checkbox").first().check();
+  await page.getByRole("checkbox",{name:/Авторские задачи/}).check();
   await page.getByRole("button",{name:"Далее"}).click();
-  const quantity = page.getByRole("textbox",{name:"Количество задач №1"});
+  const quantity = page.getByRole("textbox",{name:"Количество задач №1",exact:true});
   await quantity.fill("100");
   await expect(page.locator("main").getByRole("alert")).toContainText("Доступно только 8");
   await expect(page.getByRole("button",{name:"Далее"})).toBeDisabled();
@@ -196,4 +196,26 @@ test("переход к конкретному предмету сохраняе
   await page.getByRole("button",{name:"Войти как гость"}).click();
   await expect(page.getByRole("heading",{name:"Выбери банки задач"})).toBeVisible();
   await expect(page.getByRole("complementary",{name:"Текущая подборка"})).toContainText("Русский язык");
+});
+
+test("профильная математика — задание из открытого варианта",async({page})=>{
+  await page.goto("/");
+  await page.getByRole("link",{name:/Математика/}).click();
+  await page.getByRole("button",{name:"Войти как гость"}).click();
+  await page.getByRole("checkbox",{name:/ЕГЭ 2025/}).check();
+  const next=page.getByRole("button",{name:"Далее"});
+  await next.click();
+  await page.getByRole("textbox",{name:"Количество задач №1",exact:true}).fill("1");
+  await next.click();
+  await next.click();
+  await page.getByRole("button",{name:"Начать тренировку"}).click();
+  await expect(page.getByRole("link",{name:/Открыть вариант/})).toHaveAttribute("href",/\.pdf#page=1$/);
+  await expect(page.locator(".katex")).toHaveCount(0);
+  await page.getByLabel("Твой ответ").fill("21");
+  await page.getByRole("button",{name:"Сохранить"}).click();
+  await expect(page.getByRole("button",{name:"Сохранено"})).toBeDisabled();
+  await page.getByRole("button",{name:"Завершить"}).click();
+  await expect(page.getByText("100%",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Решение задачи 1"}).click();
+  await expect(page.locator(".katex").first()).toBeVisible();
 });
