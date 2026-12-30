@@ -24,6 +24,10 @@ test("банки, формулы, загрузка, статистика, жал
   await expect(bank).toContainText(renamed);
   await button("Задания").click();
   await button("Добавить задачу").click();
+  await page.getByRole("combobox",{name:"Номер и тема"}).selectOption("19");
+  await expect(button("Проверить и посмотреть")).toBeDisabled();
+  await page.getByRole("combobox",{name:"Номер и тема"}).selectOption("6");
+  await page.getByRole("combobox",{name:"Подтип задания"}).selectOption("Рациональные уравнения");
   await page.getByRole("combobox",{name:"Банк",exact:true}).selectOption({label:renamed});
   await page.getByRole("textbox",{name:"Условие",exact:true}).fill("Вычислите "+title+" ");
   await button("Формула — Условие").click();

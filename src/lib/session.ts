@@ -18,7 +18,7 @@ function shuffle<T>(list:T[]) {
 export async function startPractice(userId:string, config:PracticeConfig){
   const pool=await prisma.task.findMany({
     where:{AND:[eligible(userId,config.filter),{subjectId:config.subjectId,sourceId:{in:config.sourceIds},
-      taskNumberId:{in:config.quantities.map(q=>q.taskNumberId)}}]},
+      OR:config.quantities.map(q=>({taskNumberId:q.taskNumberId,subtype:q.subtype}))}]},
     select:{id:true,taskNumberId:true,taskNumber:{select:{number:true}}}
   });
   const selected:typeof pool=[];

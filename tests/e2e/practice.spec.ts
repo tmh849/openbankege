@@ -202,6 +202,7 @@ test("переход к конкретному предмету сохраняе
 test("профильная математика — задание из открытого варианта",async({page})=>{
   await page.goto("/");
   await page.getByRole("link",{name:/Математика/}).click();
+  await expect(page.getByRole("heading",{name:"Продолжи как гость"})).toBeVisible();
   await page.getByRole("button",{name:"Войти как гость"}).click();
   await page.getByRole("checkbox",{name:/ЕГЭ 2025/}).check();
   const next=page.getByRole("button",{name:"Далее"});
@@ -222,4 +223,26 @@ test("профильная математика — задание из откр
   await expect(page.getByText("100%",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Решение задачи 1"}).click();
   await expect(page.locator(".katex").first()).toBeVisible();
+});
+
+test("профиль — список второй части и тренировка по одному подтипу",async({page})=>{
+  await page.goto("/practice?subject=math-profile");
+  await page.getByRole("button",{name:"Войти как гость"}).click();
+  await page.getByRole("checkbox",{name:/Авторские задачи/}).check();
+  const next=page.getByRole("button",{name:"Далее"});
+  await next.click();
+  await expect(page.locator(".number-row")).toHaveCount(19);
+  await page.getByText("Подтипы задания №19",{exact:true}).click();
+  await expect(page.getByText("Делимость и остатки",{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.getByLabel("Подтип задания №6",{exact:true}).selectOption("Логарифмические уравнения");
+  const count=page.getByLabel("Количество задач №6",{exact:true});
+  await count.fill("5");
+  await expect(page.getByText("Доступно только 4.",{exact:false})).toBeVisible();
+  await count.fill("1");
+  await next.click();
+  await next.click();
+  await expect(page.getByText(/№6 · Логарифмические уравнения/).first()).toBeVisible();
+  await page.getByRole("button",{name:"Начать тренировку"}).click();
+  await expect(page.locator(".katex").first()).toContainText("log");
 });

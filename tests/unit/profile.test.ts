@@ -26,3 +26,18 @@ test("числовые ответы всех восьми подборок по 
   ];
   expect(training().map(t=>Number(t.answer.replace(",",".")))).toEqual(keys.flat());
 });
+
+import {profile,subtypesFor} from "../../src/lib/math-profile";
+
+test("профиль — 19 номеров, 32 балла, подтипы без повторов",()=>{
+  expect(profile).toHaveLength(19);
+  expect(profile.reduce((sum,n)=>sum+n.maxScore,0)).toBe(32);
+  expect(profile.filter(n=>n.isPartTwo).map(n=>n.maxScore)).toEqual([2,3,2,2,3,4,4]);
+  for(const n of profile){
+    expect(n.answerType).toBe(n.number<=12?"DECIMAL":"LONG_TEXT");
+    expect(n.topic).toBeTruthy();
+    expect(n.subtypes.length).toBeGreaterThan(1);
+    expect(new Set(n.subtypes).size).toBe(n.subtypes.length);
+  }
+  expect(subtypesFor("russian",1)).toEqual([]);
+});

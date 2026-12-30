@@ -19,9 +19,9 @@ export async function getCatalog(userId?: string): Promise<Catalog> {
 
   const group = async (where: Prisma.TaskWhereInput): Promise<CountRow[]> => {
     const rows = await prisma.task.groupBy({
-      by: ["subjectId", "sourceId", "taskNumberId"], where, _count: { _all: true },
+      by: ["subjectId", "sourceId", "taskNumberId", "subtype"], where, _count: { _all: true },
     });
-    return rows.map(({ subjectId, sourceId, taskNumberId, _count }) => ({subjectId, sourceId, taskNumberId, count: _count._all}));
+    return rows.map(({ subjectId, sourceId, taskNumberId, subtype, _count }) => ({subjectId, sourceId, taskNumberId, subtype, count: _count._all}));
   };
   const all = await group(eligible(userId,"all"));
   const counts = userId
@@ -43,7 +43,7 @@ export async function getStats(userId: string) {
 
 export function eligible(userId: string | undefined, filter: HistoryFilter): Prisma.TaskWhereInput {
   const base: Prisma.TaskWhereInput = {
-    status: "PUBLISHED", subject: { isActive: true }, source: { isActive: true },
+    status: "PUBLISHED", taskNumber:{isPartTwo:false}, subject: { isActive: true }, source: { isActive: true },
     answerKey: { is: { solutionMarkdown: { not: "" } } },
   };
   const relevantSession: Prisma.PracticeSessionWhereInput = {

@@ -13,6 +13,7 @@
     "db:down": "docker compose down",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "db:profile": "prisma generate && node --env-file=.env --import tsx scripts/profile.ts",
     "db:seed": "prisma generate && prisma db seed",
     "db:studio": "prisma studio",
     "test": "vitest run tests/unit",

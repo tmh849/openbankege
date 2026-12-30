@@ -2,7 +2,8 @@ import {createHash} from "node:crypto";
 import type {PrismaClient} from "@prisma/client";
 import katex from "katex";
 
-export const titles=["Планиметрия","Векторы","Стереометрия","Классическая вероятность","Сложные события","Уравнения","Вычисления и преобразования","Производная и первообразная","Прикладные задачи","Текстовые задачи","Функции и графики","Исследование функций"];
+import {profile} from "../src/lib/math-profile";
+export const titles=profile.map(n=>n.title);
 const f=String.raw;
 const decimal=(n:number)=>String(Number(n.toFixed(8))).replace(".",",");
 export type Problem={number:number;variant:string;statement:string;answer:string;solution:string;image?:string};
@@ -102,7 +103,7 @@ export function validate(rows:Problem[]){
   const seen=new Set<string>();
   for(const row of rows){
     const normalized=row.statement.trim().replace(/\s+/g," ");
-    if(!titles[row.number-1]||!normalized||seen.has(normalized)||!row.solution.trim()||!/^\d+(,\d+)?$/.test(row.answer))
+    if(row.number>12||!titles[row.number-1]||!normalized||seen.has(normalized)||!row.solution.trim()||!/^\d+(,\d+)?$/.test(row.answer))
       throw Error("Проверьте "+row.variant+" №"+row.number);
     seen.add(normalized);
     for(const text of [row.statement,row.solution]){
@@ -113,7 +114,7 @@ export function validate(rows:Problem[]){
   }
 }
 
-export async function installProfile(db:PrismaClient,subjectId:string){
+export async function installProfile(db:PrismaClient,subjectId:string,catalogOnly=false){
   const banks=[
     {slug:"profile-original",name:"Авторские задачи · часть 1",url:null,rows:training(),year:null},
     {slug:"profile-guide-2025",name:"ЕГЭ 2025 · адаптированные задания",url:guideUrl,rows:guide(),year:2025},
@@ -121,19 +122,28 @@ export async function installProfile(db:PrismaClient,subjectId:string){
   ];
   validate(banks.flatMap(b=>b.rows));
   await db.$transaction(async tx=>{
-    await tx.task.updateMany({where:{subjectId,source:{slug:{in:["fipi-demo","statgrad-demo","past-exams-demo"]}},status:"PUBLISHED"},data:{status:"ARCHIVED"}});
+    if(!catalogOnly)await tx.task.updateMany({where:{subjectId,source:{slug:{in:["fipi-demo","statgrad-demo","past-exams-demo"]}},status:"PUBLISHED"},data:{status:"ARCHIVED"}});
     const numbers=[];
-    for(const [index,title] of titles.entries()){
-      const number=index+1;
-      const fields={title,topic:null,answerType:"DECIMAL" as const};
+    for(const {number,title,topic,answerType,isPartTwo,maxScore} of profile){
+      const fields={title,topic,answerType,isPartTwo,maxScore};
+      const current=await tx.taskNumber.findUnique({where:{subjectId_number:{subjectId,number}},include:{_count:{select:{tasks:true}}}});
+      if(current?._count.tasks&&(current.maxScore!==maxScore||current.isPartTwo!==isPartTwo))
+        throw Error("Проверьте существующие задания под номером "+number+" перед изменением баллов");
       numbers.push(await tx.taskNumber.upsert({where:{subjectId_number:{subjectId,number}},update:fields,create:{subjectId,number,...fields}}));
     }
     for(const {slug,name,url,rows,year} of banks){
-      const source=await tx.source.upsert({where:{slug},update:{},create:{slug,name,url,license:year?"Авторские разборы":"Авторские задачи OpenBankEGE"}});
+      const source=catalogOnly?await tx.source.findUnique({where:{slug}}):await tx.source.upsert({where:{slug},update:{},create:{slug,name,url,license:year?"Авторские разборы":"Авторские задачи OpenBankEGE"}});
+      if(!source)continue;
       for(const row of rows){
         const externalId=slug+"-"+row.variant+"-"+row.number;
         const contentHash=createHash("sha256").update(row.statement.replace(/\s+/g," ")).digest("hex");
-        const fields={subjectId,sourceId:source.id,externalId,contentHash,taskNumberId:numbers[row.number-1].id,
+        const kind=slug==="profile-original"?(Number(row.variant.split(" ")[1])%2?0:1):
+          slug==="profile-reserve-2023"?2:({1:3,2:0,3:5,4:1,5:0,9:0,10:0} as Record<number,number>)[row.number];
+        const subtype=profile[row.number-1].subtypes[kind];
+        if(!subtype)throw Error("Нет подтипа "+externalId);
+        await tx.task.updateMany({where:{subjectId,sourceId:source.id,externalId,statementMarkdown:row.statement,subtype:null,taskNumberId:numbers[row.number-1].id},data:{subtype}});
+        if(catalogOnly)continue;
+        const fields={subtype,subjectId,sourceId:source.id,externalId,contentHash,taskNumberId:numbers[row.number-1].id,
           statementMarkdown:row.statement,statementImages:row.image?[row.image]:[],variantInfo:row.variant,year,
           answerType:"DECIMAL" as const,status:"PUBLISHED" as const};
         const key={correctAnswer:row.answer,solutionMarkdown:row.solution};

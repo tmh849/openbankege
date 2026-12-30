@@ -1,4 +1,5 @@
 "use client";
+import {subtypesFor} from "@/lib/math-profile";
 import {Editor} from "./editor";
 import {Banks,Bulk,Coverage,Inbox,type Reports} from "./sections";
 import {useEffect,useState} from "react";
@@ -8,7 +9,7 @@ import {Content} from "@/components/practice/content";
 import {parseBatch,sample,type Batch,type Entry} from "@/lib/bank-format";
 
 export type Edit={id:string;updatedAt:string};
-type Row=Edit&{difficulty:number;topics:string[];statementMarkdown:string;externalId:string;source:{name:string};subject:{name:string};taskNumber:{number:number}};
+type Row=Edit&{difficulty:number;subtype:string|null;topics:string[];statementMarkdown:string;externalId:string;source:{name:string};subject:{name:string};taskNumber:{number:number}};
 export type Catalog={
   unresolved:number;totals:{subjectId:string;taskNumberId:string;sourceId:string;_count:{_all:number}}[];
   rows:Row[];count:number;
@@ -85,6 +86,7 @@ export default function Admin(){
   </section>;
 
   const numbers=data.subjects.find(s=>s.slug===entry.subject)?.taskNumbers??[];
+  const subtypes=subtypesFor(entry.subject,entry.number);
   const sourceInfo=data.sources.find(s=>s.slug===source);
   async function loadReports(page:number,closed:boolean):Promise<void>{
     const inbox=await api<Reports>({action:"reports",page,closed});
@@ -182,7 +184,7 @@ export default function Admin(){
             <input type="checkbox" aria-label={"Выбрать "+r.externalId} checked={selected.includes(r.id)} onChange={()=>setSelected(prev=>prev.includes(r.id)?prev.filter(id=>id!==r.id):[...prev,r.id])}/>
             <div className="min-w-0 flex-[1_1_300px]"><p className="text-sm text-blue-700">№ {r.taskNumber.number} · {r.source.name}</p>
               <p className="line-clamp-2 break-words py-1">{r.statementMarkdown}</p>
-              <small className="muted break-all">{r.subject.name} · Сложность {r.difficulty} из 5 · {r.topics.length?r.topics.join(", ")+" · ":""}{r.externalId}</small>
+              <small className="muted break-all">{r.subject.name} · {r.subtype&&r.subtype+" · "}Сложность {r.difficulty} из 5 · {r.topics.length?r.topics.join(", ")+" · ":""}{r.externalId}</small>
             </div>
             <div className="flex">{!filter.archive&&<Button variant="outline" onClick={()=>open(r)}>Изменить</Button>}
             <Button variant="ghost" onClick={()=>toggle(r)}>{filter.archive?"Восстановить":"В архив"}</Button></div>
@@ -220,12 +222,16 @@ export default function Admin(){
           </div>:<div className="panel grid gap-4 p-4 sm:grid-cols-2">
             <label>Предмет<select className={control} value={entry.subject} onChange={e=>{
               const subject=e.target.value,n=data.subjects.find(s=>s.slug===subject)?.taskNumbers[0];
-              if(n)setEntry({...entry,subject,number:n.number,title:n.title,type:n.answerType});
+              if(n)setEntry({...entry,subject,number:n.number,subtype:undefined,title:n.title,type:n.answerType});
             }}>{data.subjects.map(s=><option value={s.slug} key={s.slug}>{s.name}</option>)}</select></label>
             <label>Номер и тема<select className={control} value={entry.number} onChange={e=>{
               const n=numbers.find(n=>n.number===Number(e.target.value));
-              if(n)setEntry({...entry,number:n.number,title:n.title,type:n.answerType});
+              if(n)setEntry({...entry,number:n.number,subtype:undefined,title:n.title,type:n.answerType});
             }}>{numbers.map(n=><option value={n.number} key={n.number}>№ {n.number} · {n.title}</option>)}</select></label>
+            {!!subtypes.length&&<label className="sm:col-span-2">Подтип задания<select className={control} value={entry.subtype??""} onChange={e=>setEntry({...entry,subtype:e.target.value||undefined})}>
+              <option value="">Не указан</option>{subtypes.map(s=><option key={s}>{s}</option>)}
+            </select></label>}
+            {entry.type==="LONG_TEXT"&&<p className="sm:col-span-2 rounded-lg bg-amber-50 p-3">Часть 2 · развёрнутый ответ. Публикация будет доступна после добавления самопроверки.</p>}
             <label>Банк<select className={control} value={source} disabled={!!edit} onChange={e=>setSource(e.target.value)}>
               {!data.sources.some(s=>s.slug==="author")&&<option value="author">Авторский банк</option>}
               {data.sources.filter(s=>s.isActive||s.slug===source).map(s=><option disabled={!s.isActive} key={s.slug} value={s.slug}>{s.name}{!s.isActive?" (отключён)":""}</option>)}
@@ -235,7 +241,7 @@ export default function Admin(){
             <label>Вариант<input className={control} value={entry.variant??""} onChange={e=>setEntry({...entry,variant:e.target.value||undefined})}/></label>
             <Editor entry={entry} setEntry={setEntry} upload={upload}/>
           </div>}
-          <Button onClick={validate} disabled={busy||mode==="import"&&!raw.trim()}>Проверить и посмотреть</Button>
+          <Button onClick={validate} disabled={busy||mode==="import"&&!raw.trim()||mode==="form"&&entry.type==="LONG_TEXT"}>Проверить и посмотреть</Button>
         </>}
       </>}
     </fieldset>

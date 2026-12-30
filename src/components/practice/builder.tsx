@@ -1,5 +1,6 @@
 "use client";
 
+import {profile} from "@/lib/math-profile";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock3, Hourglass, Minus, Plus, SlidersHorizontal, TimerOff } from "lucide-react";
@@ -50,7 +51,9 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
   const subject = catalog.subjects.find(s => s.id === subjectId);
   const availableBanks = catalog.sources.filter(s => bankCount(catalog, subjectId, s.id) > 0);
   const numbers = subject?.taskNumbers ?? [];
-  const maxFor = (id: string) => numberCount(catalog, subjectId, sourceIds, id, filter);
+  const [kinds,setKinds]=useState<Record<string,string>>({});
+  const maxFor = (id:string,kind=kinds[id])=>numberCount(catalog,subjectId,sourceIds,id,filter,kind);
+  const isProfile=subject?.slug==="math-profile";
   const valueFor = (id: string) => quantities[id] ?? "0";
   const validInteger = (v: string) => /^\d+$/.test(v) && Number.isSafeInteger(Number(v));
   const parsedCount = (id: string) => validInteger(valueFor(id)) ? Number(valueFor(id)) : 0;
@@ -62,7 +65,7 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
   const maxTotal = numbers.reduce((sum, n) => sum + maxFor(n.id), 0);
   const config: PracticeConfig = {
     subjectId, sourceIds,
-    quantities: numbers.filter(n => parsedCount(n.id) > 0).map(n => ({ taskNumberId: n.id, count: parsedCount(n.id) })),
+    quantities: numbers.filter(n => parsedCount(n.id) > 0).map(n => ({ taskNumberId: n.id, ...(kinds[n.id]?{subtype:kinds[n.id]}:{}), count: parsedCount(n.id) })),
     timeMode, timeLimitMinutes: timeMode === "LIMIT" ? Number(minutes) : null,
     order, filter, feedback,
   };
@@ -73,7 +76,7 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
   }
 
   function selectSubject(id: string) {
-    if (id !== subjectId) { setSubjectId(id); setSourceIds([]); setQuantities({}); }
+    if (id !== subjectId) { setSubjectId(id); setSourceIds([]); setQuantities({});setKinds({}); }
     setError("");
   }
 
@@ -136,20 +139,37 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
             <p className="helper-text">{subject?.slug==="math-profile"?"Условия, чертежи и ответы доступны прямо в тренировке.":"Здесь показаны активные банки с опубликованными задачами."}</p>
           </>}
           {step === 2 && <>
-            <div className="selection-bar"><span><strong>Выбрано {total}</strong> из {maxTotal}</span><div><button type="button" onClick={() => setQuantities(Object.fromEntries(numbers.map(n => [n.id,String(maxFor(n.id))])))}>Взять все</button><button type="button" onClick={() => setQuantities({})}>Сбросить</button></div></div>
+            <div className="selection-bar"><span><strong>Выбрано {total}</strong> из {maxTotal}</span><div><button type="button" onClick={() => setQuantities(Object.fromEntries(numbers.map(n => [n.id,String(maxFor(n.id))])))}>Взять все</button><button type="button" onClick={() => {setQuantities({});setKinds({})}}>Сбросить</button></div></div>
             <div className="numbers-list">
               {numbers.map(n => {
                 const max = maxFor(n.id), count = parsedCount(n.id), value = valueFor(n.id);
                 const tooMany = count > max, malformed = value !== "" && !validInteger(value);
                 const errorId = `qty-error-${n.id}`;
+                const info=isProfile?profile[n.number-1]:undefined;
                 return <div key={n.id} className="number-row">
-                  <div className="number-main"><span className="number-tag">{n.number}</span><div><label htmlFor={`qty-${n.id}`}><strong>{n.title}</strong></label><small>{n.topic ? n.topic + " · " : ""}доступно {max}</small></div></div>
-                  <div className="quantity-control">
+                  {info&&(n.number===1||n.number===13)&&<h3 className="w-full text-sm font-semibold text-blue-800">{n.number===1?"Часть 1 · Краткий ответ":"Часть 2 · Развёрнутый ответ"}</h3>}
+                  <div className="number-main"><span className="number-tag">{n.number}</span><div><label htmlFor={`qty-${n.id}`}><strong>{n.title}</strong></label><small>{n.topic ? n.topic + " · " : ""}{info?.isPartTwo?"до "+info.maxScore+" баллов · пока недоступно":"доступно "+max}</small></div></div>
+                  {!info?.isPartTwo&&<div className="quantity-control">
                     <button type="button" className="quantity-button" aria-label={`Уменьшить количество задания №${n.number}`} disabled={count <= 0} onClick={() => setQuantities(q => ({...q,[n.id]:String(Math.max(0,count-1))}))}><Minus size={17}/></button>
                     <input id={`qty-${n.id}`} aria-label={`Количество задач №${n.number}`} aria-invalid={tooMany || malformed} aria-describedby={tooMany || malformed ? errorId : undefined} inputMode="numeric" value={value}
                       onChange={e => setQuantities(q => ({...q,[n.id]:e.target.value}))}/>
                     <button type="button" className="quantity-button" aria-label={`Увеличить количество задания №${n.number}`} disabled={count >= max} onClick={() => setQuantities(q => ({...q,[n.id]:String(count+1)}))}><Plus size={17}/></button>
-                  </div>
+                  </div>}
+                  {info&&(info.isPartTwo?
+                    <details className="w-full text-sm"><summary className="cursor-pointer text-blue-700">Подтипы задания №{n.number}</summary>
+                      <ul className="list-disc space-y-1 py-2 pl-5">{info.subtypes.map(kind=><li key={kind}>{kind}</li>)}</ul>
+                    </details>:
+                    <select className="min-h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 text-sm" aria-label={"Подтип задания №"+n.number}
+                      value={kinds[n.id]??""} onChange={e=>{
+                        const kind=e.target.value;
+                        setKinds(prev=>({...prev,[n.id]:kind}));
+                      }}>
+                      <option value="">Все подтипы · {maxFor(n.id,"")}</option>
+                      {info.subtypes.map(kind=>{
+                        const available=maxFor(n.id,kind);
+                        return <option key={kind} value={kind} disabled={!available}>{kind} · {available}</option>;
+                      })}
+                    </select>)}
                   {(tooMany || malformed) && <div className="quantity-error" id={errorId} role="alert">{tooMany ? `Доступно только ${max}.` : "Укажи целое неотрицательное число."} <button type="button" onClick={() => setQuantities(q => ({...q,[n.id]:String(tooMany ? max : 0)}))}>{tooMany ? "Поставить максимум" : "Сбросить"}</button></div>}
                 </div>;
               })}
@@ -183,7 +203,7 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
           {step === 4 && <div className="review">
             <div className="review-row"><div><span>Предмет</span><strong>{subject?.name ?? "—"}</strong></div><button type="button" onClick={() => go(0)}>Изменить</button></div>
             <div className="review-row"><div><span>Банки задач</span><ul>{chosenBanks.map(s => <li key={s.id}>{s.name}</li>)}</ul></div><button type="button" onClick={() => go(1)}>Изменить</button></div>
-            <div className="review-row"><div><span>Задания</span><ul>{numbers.filter(n => parsedCount(n.id) > 0).map(n => <li key={n.id}>№{n.number} · {parsedCount(n.id)} {taskWord(parsedCount(n.id))}</li>)}</ul></div><button type="button" onClick={() => go(2)}>Изменить</button></div>
+            <div className="review-row"><div><span>Задания</span><ul>{numbers.filter(n => parsedCount(n.id) > 0).map(n => <li key={n.id}>№{n.number} · {kinds[n.id]&&kinds[n.id]+" · "}{parsedCount(n.id)} {taskWord(parsedCount(n.id))}</li>)}</ul></div><button type="button" onClick={() => go(2)}>Изменить</button></div>
             <div className="review-row"><div><span>Условия</span><strong>{describeTime(timeMode, config.timeLimitMinutes)} · {order === "number" ? "По номерам" : "Перемешать"}</strong><p>{filterLabels[filter]} · {feedback === "end" ? "Ответы в конце" : "Ответы сразу"}</p></div><button type="button" onClick={() => go(3)}>Изменить</button></div>
             <div className="notice"><SlidersHorizontal size={19}/><p>После старта ответы сохраняются автоматически. Разборы откроются после завершения.</p></div>
           </div>}

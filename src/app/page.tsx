@@ -32,7 +32,7 @@ export default async function HomePage() {
       <div className="subject-grid">
         {catalog.subjects.map(subject => {
           const total = catalog.counts.all.filter(r => r.subjectId === subject.id).reduce((sum,r) => sum+r.count,0);
-          const numbers = new Set(catalog.counts.all.filter(r => r.subjectId === subject.id).map(r=>r.taskNumberId)).size;
+          const numbers = subject.taskNumbers.length;
           return <Link key={subject.id} className="subject-card" href={`/practice?subject=${encodeURIComponent(subject.slug)}`}>
             <SubjectIcon slug={subject.slug}/>
             <div className="subject-card-info"><h3>{subject.name}</h3><span>{total} {taskWord(total)} · {numbers} {numbers === 1 ? "номер" : "ном."}</span></div>

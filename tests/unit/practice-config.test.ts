@@ -35,3 +35,11 @@ describe("настройки тренировки",()=>{
     expect([1,2,5,11,21,24].map(taskWord)).toEqual(["задача","задачи","задач","задач","задача","задачи"]);
   });
 });
+
+test("подтип ограничивает доступное количество без потери неразмеченных задач",()=>{
+  const counts={...catalog.counts,all:[row,{...row,subtype:"Корни",count:3}]};
+  const data={...catalog,counts};
+  expect(numberCount(data,subjectId,[sourceId],taskNumberId,"all")).toBe(23);
+  expect(numberCount(data,subjectId,[sourceId],taskNumberId,"all","Корни")).toBe(3);
+  expect(validateAvailability(data,{...config,quantities:[{taskNumberId,count:4,subtype:"Корни"}]})).toContain("только 3");
+});

@@ -76,9 +76,9 @@ export async function POST(request:NextRequest){
         prisma.subject.findMany({where:{isActive:true},select:{id:true,slug:true,name:true,taskNumbers:{select:{id:true,number:true,title:true,answerType:true},orderBy:{number:"asc"}}},orderBy:{name:"asc"}}),
         prisma.source.findMany({select:{id:true,isActive:true,_count:{select:{tasks:true}},slug:true,name:true,license:true,url:true},orderBy:{name:"asc"}}),
         prisma.task.count({where}),
-        prisma.task.findMany({where,take:15,skip:p.page*15,orderBy:[{updatedAt:"desc"},{id:"asc"}],select:{id:true,updatedAt:true,difficulty:true,topics:true,statementMarkdown:true,externalId:true,source:{select:{name:true}},subject:{select:{name:true}},taskNumber:{select:{number:true}}}}),
+        prisma.task.findMany({where,take:15,skip:p.page*15,orderBy:[{updatedAt:"desc"},{id:"asc"}],select:{id:true,updatedAt:true,difficulty:true,topics:true,subtype:true,statementMarkdown:true,externalId:true,source:{select:{name:true}},subject:{select:{name:true}},taskNumber:{select:{number:true}}}}),
         prisma.auditLog.findMany({orderBy:{createdAt:"desc"},take:8,select:{id:true,action:true,createdAt:true,metadata:true}}),
-        prisma.task.groupBy({by:["subjectId","taskNumberId","sourceId"],where:{status:"PUBLISHED",subject:{isActive:true},source:{isActive:true},answerKey:{is:{solutionMarkdown:{not:""}}}},_count:{_all:true}}),
+        prisma.task.groupBy({by:["subjectId","taskNumberId","sourceId"],where:{status:"PUBLISHED",taskNumber:{isPartTwo:false},subject:{isActive:true},source:{isActive:true},answerKey:{is:{solutionMarkdown:{not:""}}}},_count:{_all:true}}),
         prisma.taskReport.count({where:{status:{in:["OPEN","REVIEWING"]}}}),
       ]);
       return reply({subjects,sources,count,rows,log,totals,unresolved});
@@ -87,7 +87,7 @@ export async function POST(request:NextRequest){
       const t=await prisma.task.findFirst({where:{id:p.id,status:"PUBLISHED",externalId:{not:null}},include:{subject:true,taskNumber:true,source:true,answerKey:true}});
       if(!t?.answerKey)return error("Задача недоступна",404);
       return reply({edit:{id:t.id,updatedAt:t.updatedAt},source:t.source.slug,entry:{
-        externalId:t.externalId,subject:t.subject.slug,number:t.taskNumber.number,title:t.taskNumber.title,
+        subtype:t.subtype??undefined,externalId:t.externalId,subject:t.subject.slug,number:t.taskNumber.number,title:t.taskNumber.title,
         year:t.year??undefined,variant:t.variantInfo??undefined,type:t.answerType,statement:t.statementMarkdown,
         images:t.statementImages,answer:String(t.answerKey.correctAnswer),solution:t.answerKey.solutionMarkdown,reviewed:true
       }});

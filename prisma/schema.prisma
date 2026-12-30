@@ -123,6 +123,7 @@ model Task {
   attachments Json @default("[]")
   answerType AnswerType
   difficulty Int @default(2)
+  subtype String?
   topics String[] @default([])
   contentHash String
   status TaskStatus @default(DRAFT)

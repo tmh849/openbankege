@@ -3,7 +3,7 @@ import {z} from "zod";
 export const text=z.string().trim().min(1,"Заполните поле").max(200).refine(v=>!v.includes("\0"));
 export const imagePath=z.string().regex(/^\/(math\/[a-z0-9-]+\.(svg|png|webp)|media\/[a-f0-9]{64}\.webp)$/,"Нужен путь /math/имя.svg, .png или .webp");
 export const entry=z.strictObject({
-  subject:text,number:z.int().min(1).max(999),title:text,externalId:text,
+  subject:text,subtype:text.optional(),number:z.int().min(1).max(999),title:text,externalId:text,
   year:z.int().min(2001).max(new Date().getFullYear()+1).optional(),variant:text.optional(),
   type:z.enum(["INTEGER","DECIMAL","STRING","DIGIT_SEQUENCE","LONG_TEXT","MULTIPLE_CHOICE","NUMBER_SET"]),
   images:z.array(imagePath).max(8).default([]),

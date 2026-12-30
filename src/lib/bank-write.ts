@@ -1,3 +1,4 @@
+import {subtypesFor} from "./math-profile";
 import {createHash} from "node:crypto";
 import {existsSync} from "node:fs";
 import katex from "katex";
@@ -43,6 +44,9 @@ export async function writeBank(raw:unknown,write:boolean,actorId?:string,edit?:
   const rows=data.tasks.map((t,i)=>{
     const hash=fingerprint(t.statement,t.images);
     try{
+      if(t.subject==="math-profile"&&t.number>19)fail("Для профиля доступны номера 1–19");
+      if(t.subject==="math-profile"&&t.number>=13)fail("Для второй части ещё нет самопроверки");
+      if(t.subtype&&!subtypesFor(t.subject,t.number).includes(t.subtype))fail("Подтип не соответствует номеру задания");
       checkTask(t);
       if(data.source==="past-exams"&&(!t.year||!t.variant))fail("Укажите год и вариант");
       if(ids.has(t.externalId))fail("Повтор ID "+t.externalId);
@@ -93,7 +97,7 @@ export async function writeBank(raw:unknown,write:boolean,actorId?:string,edit?:
         create:{subjectId,number:t.number,title:t.title,answerType:t.type}});
       const task=await tx.task.create({data:{subjectId,taskNumberId:number.id,sourceId:bank.id,externalId:t.externalId,
         statementMarkdown:t.statement,statementImages:t.images,contentHash:hash,year:t.year,variantInfo:t.variant,status:"PUBLISHED",
-        topics:original?.topics??[],difficulty:original?.difficulty??2,answerType:t.type,
+        subtype:t.subtype,topics:original?.topics??[],difficulty:original?.difficulty??2,answerType:t.type,
         answerKey:{create:{correctAnswer:t.answer,solutionMarkdown:t.solution,
           acceptedAnswers:original?.answerKey?.correctAnswer===t.answer?original.answerKey.acceptedAnswers as Prisma.InputJsonValue:[]}}
       },select:{id:true}});
