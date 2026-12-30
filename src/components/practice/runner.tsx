@@ -1,6 +1,6 @@
 "use client";
 import {Sheet,Report} from "./sheet";
-import {Content,Statement} from "./content";
+import {Content,Statement,Diagram} from "./content";
 import {ArrowLeft,ChevronDown,Clock3,Check,X} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -285,10 +285,11 @@ function Results({view,update}:{view:View;update:(v:View)=>void}){
               <p className="muted text-sm">Задание №{t.number} · Полученные баллы — {result.score}/{t.maxScore} · {[t.source,t.year,t.variant].filter(Boolean).join(" · ")}</p>
               <Statement task={t}/>
               <h3 className="font-semibold">Решение</h3>
-              <Content text={result.solution}/>
+              {open&&result.figure&&<Diagram src={result.figure} solution/>}
+              {open&&<Content text={result.solution}/>}
               {t.type==="LONG_TEXT"&&<fieldset className="space-y-2 rounded-xl bg-white p-3" disabled={!!saving}>
                 <legend className="font-semibold">Самопроверка · до {t.maxScore} баллов</legend>
-                <p className="break-words text-emerald-700">Ответ — {result.answer}</p>
+                <div className="break-words text-emerald-700"><Content text={"Ответ — "+result.answer}/></div>
                 <div className="flex flex-wrap gap-2">{Array.from({length:t.maxScore+1},(_,i)=>
                   <button type="button" className="size-11 rounded-xl border border-blue-200 font-semibold text-blue-800 aria-pressed:bg-blue-700 aria-pressed:text-white" key={i} aria-pressed={result.assessed&&result.score===i} onClick={()=>assess(t.id,i)}>{i}</button>)}</div>
                 <p role="status" className="text-sm">{failed===t.id?"Не удалось сохранить. Повторите выбор.":saving===t.id?"Сохраняем…":result.assessed?"Баллы сохранены. Можно изменить оценку.":"Выберите балл по критериям выше."}</p>

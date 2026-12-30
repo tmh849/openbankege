@@ -1,3 +1,4 @@
+import {workedSolution} from "./worked-solution";
 import {imagePath} from "./bank-format";
 import {matches} from "./grade";
 import { randomInt } from "node:crypto";
@@ -140,7 +141,7 @@ export async function sessionView(userId:string,input:Action){
       images:z.array(imagePath).catch([]).parse(r.task.statementImages),
       statement:r.task.statementMarkdown,type:r.task.answerType,source:r.task.source.name,year:r.task.year,variant:r.task.variantInfo,
       confirmed:confirmed.has(r.id),maxScore:r.task.taskNumber.maxScore,marked:r.markedForReview,opened:r.state!=="NOT_OPENED",answer:String(r.attempts[0]?.userAnswer??""),spent:r.timeSpentSeconds}));
-    const solutions:Record<string,{answer:string;solution:string;correct:boolean|null;score:number;assessed:boolean}>={};
+    const solutions:Record<string,{answer:string;solution:string;figure?:string;correct:boolean|null;score:number;assessed:boolean}>={};
     if(s.status==="FINISHED"||s.status==="EXPIRED"){
       const keys=await db.taskAnswerKey.findMany({where:{taskId:{in:rows.map(r=>r.taskId)}},
         select:{taskId:true,correctAnswer:true,acceptedAnswers:true,solutionMarkdown:true}});
@@ -155,7 +156,7 @@ export async function sessionView(userId:string,input:Action){
         const correct=manual?(assessed?attempt.score===row.task.taskNumber.maxScore:null):matches(row.task.answerType,answer,key?.correctAnswer,key?.acceptedAnswers);
         const score=manual?(attempt?.score??0):correct?row.task.taskNumber.maxScore:0;
         totalScore+=score;
-        solutions[row.id]={answer:String(key?.correctAnswer??"Нет эталона"),solution:key?.solutionMarkdown??"Разбор пока недоступен",correct,score,assessed};
+        solutions[row.id]={...workedSolution(row.task.statementMarkdown,String(key?.correctAnswer??"Нет эталона"),key?.solutionMarkdown??"Разбор пока недоступен"),correct,score,assessed};
         if(wasActive && attempt && correct!==null){
           await db.attempt.update({where:{id:attempt.id},data:{isCorrect:correct,score,status:correct?"CORRECT":"INCORRECT"}});
         }

@@ -280,3 +280,8 @@ input[aria-invalid="true"] { color: var(--danger); background: #fff3ef; }
   .wizard-actions > :last-child { margin-left: auto; }
 }
 body:has(.training-results) { background: #e5efff; }
+
+/* Math participates in normal line layout, with KaTeX's own break points. */
+.task-formula, .task-formula .katex-html { white-space: normal; overflow-wrap: normal; }
+.task-formula .katex { font-size: 1.12em; }
+.task-formula .katex-html > .base { padding-block: .1em; }

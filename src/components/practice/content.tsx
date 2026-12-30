@@ -1,22 +1,23 @@
 import katex from "katex";
 import Image from "next/image";
-import {useRef} from "react";
+import {fractionTex} from "@/lib/formula";
+import {useEffect,useRef} from "react";
 
 function inline(text:string){
   return text.split(/(\$[^$\n]+\$)/g).map((chunk,i)=>{
     if(i%2===0)return chunk;
     try{
-      const html=katex.renderToString(chunk.slice(1,-1),{trust:false,maxExpand:500,maxSize:10,strict:"error"});
-      return <span key={i} className="inline-block max-w-full overflow-x-auto align-middle" dangerouslySetInnerHTML={{__html:html}}/>;
+      const html=katex.renderToString(fractionTex(chunk.slice(1,-1)),{trust:false,maxExpand:500,maxSize:10,strict:"error"});
+      return <span key={i} className="task-formula" dangerouslySetInnerHTML={{__html:html}}/>;
     }catch{return chunk}
   });
 }
 
-function Diagram({src}:{src:string}){
+export function Diagram({src,solution=false}:{src:string;solution?:boolean}){
   const dialog=useRef<HTMLDialogElement>(null);
-  const img=<Image src={src} width={450} height={420} unoptimized alt="Чертёж к задаче" className="h-auto w-full object-contain"/>;
+  const img=<Image src={src} width={450} height={420} unoptimized alt={solution?"Построения и обозначения к решению":"Чертёж к задаче"} className="h-auto w-full object-contain"/>;
   return <>
-    <button type="button" className="mx-auto my-6 block w-full max-w-md cursor-zoom-in" aria-label="Увеличить чертёж" onClick={()=>dialog.current?.showModal()}>{img}</button>
+    <button type="button" className="mx-auto my-6 block w-full max-w-md cursor-zoom-in" aria-label={solution?"Увеличить чертёж решения":"Увеличить чертёж"} onClick={()=>dialog.current?.showModal()}>{img}</button>
     <dialog ref={dialog} className="m-auto w-[94vw] max-w-3xl rounded-xl backdrop:bg-black/50">
       <button type="button" className="block w-full" aria-label="Закрыть чертёж" onClick={()=>dialog.current?.close()}>{img}</button>
     </dialog>
@@ -24,6 +25,26 @@ function Diagram({src}:{src:string}){
 }
 
 export function Content({text,images=[]}:{text:string;images?:string[]}){
+  const root=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const el=root.current;
+    if(!el)return;
+    let last=-1;
+    const fit=()=>{
+      const width=el.clientWidth;
+      if(!width||last===width)return;
+      last=width;
+      // KaTeX breaks at relations and operators. Scale only indivisible parts wider than a line.
+      const bases=el.querySelectorAll<HTMLElement>(".task-formula .katex-html > .base");
+      for(const b of bases)b.style.fontSize="";
+      const sizes=Array.from(bases,b=>[b,b.getBoundingClientRect().width,b.closest("td,th")?.clientWidth??width] as const);
+      for(const [b,w,max] of sizes)if(w>max-8&&max>8)b.style.fontSize=((max-8)/w)+"em";
+    };
+    const observer=new ResizeObserver(fit);
+    observer.observe(el);
+    void document.fonts.ready.then(()=>{last=-1;fit()});
+    return ()=>observer.disconnect();
+  },[text]);
   const blocks=[];
   const lines=text.split(/\r?\n/);
   const cells=(s:string)=>s.trim().slice(1,-1).split("|").map(c=>c.trim());
@@ -34,13 +55,13 @@ export function Content({text,images=[]}:{text:string;images?:string[]}){
       const rows=[];
       i++;
       while(lines[i+1]?.startsWith("|"))rows.push(cells(lines[++i]));
-      blocks.push(<div key={i} className="overflow-x-auto"><table className="w-full max-w-md text-left text-base">
+      blocks.push(<div key={i} className="min-w-0"><table className="w-full max-w-md table-fixed break-words text-left text-base">
         <thead className="bg-blue-50"><tr>{headers.map((c,j)=><th className="border p-2" key={j}>{inline(c)}</th>)}</tr></thead>
         <tbody>{rows.map((r,j)=><tr key={j}>{r.map((c,k)=><td key={k} className="border p-2">{inline(c)}</td>)}</tr>)}</tbody>
       </table></div>);
-    }else blocks.push(<p className="whitespace-pre-wrap break-words" key={i}>{inline(line)}</p>);
+    }else blocks.push(<p className={line.startsWith("Шаг ")||line==="Критерии самопроверки"?"pt-2 font-semibold text-slate-900":"whitespace-pre-wrap break-words"} key={i}>{inline(line)}</p>);
   }
-  return <div className="min-w-0 space-y-3">{blocks}{images.map(src=><Diagram key={src} src={src}/>)}</div>;
+  return <div ref={root} className="min-w-0 space-y-3">{blocks}{images.map(src=><Diagram key={src} src={src}/>)}</div>;
 }
 
 export function Statement({task}:{task:{statement:string;images:string[]}}){
