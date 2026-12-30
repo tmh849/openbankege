@@ -24,7 +24,10 @@ function checkTask(t:Entry){
       }
     }
   }
-  if(t.type==="LONG_TEXT")fail("Для развёрнутых ответов ещё нет самопроверки");
+  if(t.type==="LONG_TEXT"){
+    if(t.subject!=="math-profile"||t.number<13||!t.solution.includes("Критерии"))fail("Добавьте в решение раздел «Критерии» для самопроверки");
+    return;
+  }
   if(t.type==="DECIMAL")t.answer=t.answer.replace(".",",");
   if(!/^[\p{L}\p{Nd},]+$/u.test(t.answer))fail("Ответ нельзя ввести в поле ученика");
   if(["INTEGER","DIGIT_SEQUENCE"].includes(t.type)&&!/^\d+$/.test(t.answer))fail("Нужны только цифры");
@@ -45,7 +48,7 @@ export async function writeBank(raw:unknown,write:boolean,actorId?:string,edit?:
     const hash=fingerprint(t.statement,t.images);
     try{
       if(t.subject==="math-profile"&&t.number>19)fail("Для профиля доступны номера 1–19");
-      if(t.subject==="math-profile"&&t.number>=13)fail("Для второй части ещё нет самопроверки");
+      if(t.subject==="math-profile"&&t.number>=13&&t.type!=="LONG_TEXT")fail("Для второй части выберите развёрнутый ответ");
       if(t.subtype&&!subtypesFor(t.subject,t.number).includes(t.subtype))fail("Подтип не соответствует номеру задания");
       checkTask(t);
       if(data.source==="past-exams"&&(!t.year||!t.variant))fail("Укажите год и вариант");
@@ -75,6 +78,7 @@ export async function writeBank(raw:unknown,write:boolean,actorId?:string,edit?:
       const subject=subjects.find(s=>s.slug===t.subject);
       if(!subject)fail("№ "+(i+1)+" — неизвестный предмет");
       const num=subject.taskNumbers.find(n=>n.number===t.number);
+      if(!num&&t.subject==="math-profile")fail("Обновите справочник профильной математики");
       const key=subject.id+"/"+t.number;
       const expected=num?{title:num.title,type:num.answerType}:catalog.get(key);
       if(expected&&(expected.title!==t.title||expected.type!==t.type))fail("№ "+(i+1)+" — ожидается «"+expected.title+"», "+expected.type);

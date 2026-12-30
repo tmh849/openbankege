@@ -43,7 +43,7 @@ export async function getStats(userId: string) {
 
 export function eligible(userId: string | undefined, filter: HistoryFilter): Prisma.TaskWhereInput {
   const base: Prisma.TaskWhereInput = {
-    status: "PUBLISHED", taskNumber:{isPartTwo:false}, subject: { isActive: true }, source: { isActive: true },
+    status: "PUBLISHED", subject: { isActive: true }, source: { isActive: true },
     answerKey: { is: { solutionMarkdown: { not: "" } } },
   };
   const relevantSession: Prisma.PracticeSessionWhereInput = {

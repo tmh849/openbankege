@@ -25,7 +25,7 @@ test("банки, формулы, загрузка, статистика, жал
   await button("Задания").click();
   await button("Добавить задачу").click();
   await page.getByRole("combobox",{name:"Номер и тема"}).selectOption("19");
-  await expect(button("Проверить и посмотреть")).toBeDisabled();
+  await expect(page.getByText(/В поле «Решение»/)).toBeVisible();
   await page.getByRole("combobox",{name:"Номер и тема"}).selectOption("6");
   await page.getByRole("combobox",{name:"Подтип задания"}).selectOption("Рациональные уравнения");
   await page.getByRole("combobox",{name:"Банк",exact:true}).selectOption({label:renamed});

@@ -231,7 +231,7 @@ export default function Admin(){
             {!!subtypes.length&&<label className="sm:col-span-2">Подтип задания<select className={control} value={entry.subtype??""} onChange={e=>setEntry({...entry,subtype:e.target.value||undefined})}>
               <option value="">Не указан</option>{subtypes.map(s=><option key={s}>{s}</option>)}
             </select></label>}
-            {entry.type==="LONG_TEXT"&&<p className="sm:col-span-2 rounded-lg bg-amber-50 p-3">Часть 2 · развёрнутый ответ. Публикация будет доступна после добавления самопроверки.</p>}
+            {entry.type==="LONG_TEXT"&&<p className="sm:col-span-2 rounded-lg bg-amber-50 p-3">Часть 2 · развёрнутый ответ. В поле «Решение» добавьте раздел «Критерии» с правилами начисления баллов.</p>}
             <label>Банк<select className={control} value={source} disabled={!!edit} onChange={e=>setSource(e.target.value)}>
               {!data.sources.some(s=>s.slug==="author")&&<option value="author">Авторский банк</option>}
               {data.sources.filter(s=>s.isActive||s.slug===source).map(s=><option disabled={!s.isActive} key={s.slug} value={s.slug}>{s.name}{!s.isActive?" (отключён)":""}</option>)}
@@ -241,7 +241,7 @@ export default function Admin(){
             <label>Вариант<input className={control} value={entry.variant??""} onChange={e=>setEntry({...entry,variant:e.target.value||undefined})}/></label>
             <Editor entry={entry} setEntry={setEntry} upload={upload}/>
           </div>}
-          <Button onClick={validate} disabled={busy||mode==="import"&&!raw.trim()||mode==="form"&&entry.type==="LONG_TEXT"}>Проверить и посмотреть</Button>
+          <Button onClick={validate} disabled={busy||mode==="import"&&!raw.trim()}>Проверить и посмотреть</Button>
         </>}
       </>}
     </fieldset>

@@ -112,7 +112,7 @@ export function Runner({initial}:{initial:View}){
     else {setEditing(false);send();}
   }
   const finishDialog=useRef<HTMLDialogElement>(null);
-  const missing=view.tasks.filter(t=>!(draft[t.id]??t).confirmed).map(t=>t.position);
+  const missing=view.tasks.filter(t=>t.type!=="LONG_TEXT"&&!(draft[t.id]??t).confirmed).map(t=>t.position);
   function finish(){
     if(locked)return;
     if(missing.length){
@@ -127,7 +127,7 @@ export function Runner({initial}:{initial:View}){
     clearTimeout(debounce.current);
     send("finish");
   }
-  if(done)return <Results view={view}/>;
+  if(done)return <Results view={view} update={setView}/>;
   return <section className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-xl font-semibold">Задача {position} из {view.tasks.length}</h1>
@@ -139,14 +139,20 @@ export function Runner({initial}:{initial:View}){
     {view.paused?<p>Секундомер на паузе</p>:<>
       <nav aria-label="Задачи" className="flex flex-wrap gap-2">{view.tasks.map(t=>{
         const item=draft[t.id]??t;
-        return <button key={t.id} disabled={locked} title={item.marked?"Пропущено":item.confirmed?"Ответ сохранён":item.answer?"Ответ не сохранён":"Без ответа"} aria-current={position===t.position?"step":undefined}
+        return <button key={t.id} disabled={locked} title={t.type==="LONG_TEXT"?"Самопроверка":item.marked?"Пропущено":item.confirmed?"Ответ сохранён":item.answer?"Ответ не сохранён":"Без ответа"} aria-current={position===t.position?"step":undefined}
           className={"size-11 rounded-lg border "+(position===t.position?"ring-2 ring-blue-600 ":"")+(item.marked?"bg-amber-100":item.confirmed?"bg-sky-100":t.opened?"bg-slate-100":"bg-white")}
           onClick={()=>move(t.position)}>{t.position}</button>
       })}</nav>
       <article className="overflow-hidden rounded-2xl border border-slate-200 bg-[#f7faff]">
         <Sheet key={task.id} task={task}/>
         <div className="flex flex-wrap items-end justify-between gap-3 p-5 pt-2 sm:px-8 sm:pb-7">
-        <form className="min-w-0 space-y-2" onSubmit={e=>{e.preventDefault();save()}}>
+        {task.type==="LONG_TEXT"?<>
+          <p className="w-full max-w-3xl rounded-2xl border border-blue-200 bg-blue-50 px-5 py-4 leading-relaxed text-slate-700">После завершения варианта вы сможете сверить своё решение с образцом и выставить баллы.</p>
+          <div className="flex flex-wrap gap-2">
+            {position>1&&<Button variant="outline" disabled={locked} onClick={()=>move(position-1)}>Назад</Button>}
+            {position===view.tasks.length?<Button disabled={locked} onClick={finish}>Завершить</Button>:<Button disabled={locked} onClick={()=>move(position+1)}>Далее</Button>}
+          </div>
+        </>:<form className="min-w-0 space-y-2" onSubmit={e=>{e.preventDefault();save()}}>
           <label htmlFor="answer" className="block font-semibold">Твой ответ</label>
           <div className="flex flex-wrap items-center gap-2">
           <input key={task.id} id="answer" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false}
@@ -166,15 +172,15 @@ export function Runner({initial}:{initial:View}){
               disabled={locked||saved||!edit.answer}>{saved?"Сохранено":"Сохранить"}</Button>
           </div>
           <p id="answer-format" className={notice?"text-sm text-red-700":"sr-only"}>{notice}Только буквы, цифры и запятые без пробелов.</p>
-        </form>
+        </form>}
         <Report key={task.id} id={task.id}/>
         </div>
       </article>
-      <div className="flex justify-between"><Button variant="outline" disabled={locked||position===1} onClick={()=>move(position-1)}>Назад</Button>
+      {task.type!=="LONG_TEXT"&&<div className="flex justify-between"><Button variant="outline" disabled={locked||position===1} onClick={()=>move(position-1)}>Назад</Button>
         <Button type="button" variant="outline" disabled={locked} onClick={()=>{if(!edit.answer||confirm("Удалить введённый ответ и пропустить задачу?"))skip()}}>Пропустить</Button>
         {position===view.tasks.length
           ?<Button className="bg-gray-600 hover:bg-gray-700" disabled={locked} onClick={finish}>Завершить</Button>
-          :<Button disabled={locked} onClick={()=>move(position+1)}>Далее</Button>}</div>
+          :<Button disabled={locked} onClick={()=>move(position+1)}>Далее</Button>}</div>}
     </>}
     <dialog ref={finishDialog} aria-labelledby="finish-title" aria-describedby="finish-description"
       className="m-auto w-[calc(100%_-_2rem)] max-w-md rounded-2xl bg-white p-5 text-inherit shadow-xl backdrop:bg-slate-950/45 sm:p-6">
@@ -195,14 +201,26 @@ export function Runner({initial}:{initial:View}){
   </section>;
 }
 
-function Results({view}:{view:View}){
+function Results({view,update}:{view:View;update:(v:View)=>void}){
+  const [saving,setSaving]=useState("");
+  const [failed,setFailed]=useState("");
+  async function assess(id:string,points:number){
+    if(saving)return;
+    setSaving(id);setFailed("");
+    try{
+      const response=await fetch("/api/practice/session",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({id:view.id,action:"assess",grade:{id,points}}),signal:AbortSignal.timeout(10000)});
+      if(!response.ok)throw Error();
+      update(await response.json());
+    }catch{setFailed(id)}finally{setSaving("")}
+  }
   const [expanded,setExpanded]=useState<Record<string,boolean>>({});
   const {tasks,solutions}=view;
   if(!solutions)return null;
   const count=tasks.length;
   const correct=tasks.filter(t=>solutions[t.id].correct).length;
   const wrong=tasks.filter(t=>solutions[t.id].correct===false).length;
-  const empty=tasks.filter(t=>!t.answer).length;
+  const empty=tasks.filter(t=>t.type!=="LONG_TEXT"&&!t.answer).length;
   const pending=count-correct-wrong-empty;
   const points=tasks.reduce((sum,t)=>sum+solutions[t.id].score,0);
   const max=tasks.reduce((sum,t)=>sum+t.maxScore,0);
@@ -219,6 +237,7 @@ function Results({view}:{view:View}){
         <div><p className="muted text-sm">Выполнение</p><strong className="text-3xl sm:text-4xl">{percent}%</strong></div>
         <div className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:block"><p className="muted flex items-center gap-1 text-sm"><Clock3 size={16}/>Время выполнения</p><strong className="text-lg sm:text-3xl">{clock(view.elapsed)}</strong></div>
       </div>
+      {pending>0&&<p className="mb-4 rounded-xl bg-blue-50 p-3 text-blue-900">Осталось проверить — {pending}. Откройте решение стрелкой и выставьте баллы. Пока итог предварительный.</p>}
       <details className="border-t border-slate-200 pt-3 text-sm">
         <summary className="cursor-pointer text-blue-700">Подробная статистика</summary>
         <p className="py-2">Верно — {correct} · Ошибок — {wrong} · Без ответа — {empty}</p>
@@ -248,12 +267,13 @@ function Results({view}:{view:View}){
             <div className={columns+" py-2 text-sm tabular-nums sm:text-base"}>
               <span className="font-medium">{t.position}</span>
               <span className="hidden sm:block">№ {t.number}</span>
+              {t.type==="LONG_TEXT"?<span className="col-span-2 text-sm font-medium text-blue-800">{result.assessed?"Самопроверка · "+result.score+" / "+t.maxScore:"Выставить баллы →"}</span>:<>
               <span className={"flex min-w-0 items-center justify-center gap-0.5 font-semibold "+color}>
                 <span className="sr-only">{!t.answer?"Без ответа":result.correct===null?"Не проверено":result.correct?"Верно":"Неверно"}</span>
                 {result.correct?<Check size={14} className="shrink-0"/>:result.correct===false?<X size={14} className="shrink-0"/>:null}
                 <span className="break-all">{t.answer||"—"}</span>
               </span>
-              <span className="break-all font-semibold text-emerald-700">{result.answer}</span>
+              <span className="break-all font-semibold text-emerald-700">{result.answer}</span></> }
               <span className="text-xs sm:text-sm">{clock(t.spent*1000).slice(t.spent<3600?3:0)}</span>
               <button type="button" aria-label={"Решение задачи "+t.position} aria-expanded={open} aria-controls={panelId}
                 className="flex size-11 items-center justify-center justify-self-center rounded-lg text-blue-700 hover:bg-blue-50"
@@ -266,6 +286,13 @@ function Results({view}:{view:View}){
               <Statement task={t}/>
               <h3 className="font-semibold">Решение</h3>
               <Content text={result.solution}/>
+              {t.type==="LONG_TEXT"&&<fieldset className="space-y-2 rounded-xl bg-white p-3" disabled={!!saving}>
+                <legend className="font-semibold">Самопроверка · до {t.maxScore} баллов</legend>
+                <p className="break-words text-emerald-700">Ответ — {result.answer}</p>
+                <div className="flex flex-wrap gap-2">{Array.from({length:t.maxScore+1},(_,i)=>
+                  <button type="button" className="size-11 rounded-xl border border-blue-200 font-semibold text-blue-800 aria-pressed:bg-blue-700 aria-pressed:text-white" key={i} aria-pressed={result.assessed&&result.score===i} onClick={()=>assess(t.id,i)}>{i}</button>)}</div>
+                <p role="status" className="text-sm">{failed===t.id?"Не удалось сохранить. Повторите выбор.":saving===t.id?"Сохраняем…":result.assessed?"Баллы сохранены. Можно изменить оценку.":"Выберите балл по критериям выше."}</p>
+              </fieldset>}
             </div>
         </article>
       })}

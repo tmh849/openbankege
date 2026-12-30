@@ -78,7 +78,7 @@ export async function POST(request:NextRequest){
         prisma.task.count({where}),
         prisma.task.findMany({where,take:15,skip:p.page*15,orderBy:[{updatedAt:"desc"},{id:"asc"}],select:{id:true,updatedAt:true,difficulty:true,topics:true,subtype:true,statementMarkdown:true,externalId:true,source:{select:{name:true}},subject:{select:{name:true}},taskNumber:{select:{number:true}}}}),
         prisma.auditLog.findMany({orderBy:{createdAt:"desc"},take:8,select:{id:true,action:true,createdAt:true,metadata:true}}),
-        prisma.task.groupBy({by:["subjectId","taskNumberId","sourceId"],where:{status:"PUBLISHED",taskNumber:{isPartTwo:false},subject:{isActive:true},source:{isActive:true},answerKey:{is:{solutionMarkdown:{not:""}}}},_count:{_all:true}}),
+        prisma.task.groupBy({by:["subjectId","taskNumberId","sourceId"],where:{status:"PUBLISHED",subject:{isActive:true},source:{isActive:true},answerKey:{is:{solutionMarkdown:{not:""}}}},_count:{_all:true}}),
         prisma.taskReport.count({where:{status:{in:["OPEN","REVIEWING"]}}}),
       ]);
       return reply({subjects,sources,count,rows,log,totals,unresolved});

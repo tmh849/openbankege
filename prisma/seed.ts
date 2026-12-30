@@ -1,3 +1,4 @@
+import {installFull} from "../prisma/full";
 import {installProfile} from "./profile-bank";
 import { PrismaClient, AnswerType, TaskStatus } from "@prisma/client";
 import { createHash } from "node:crypto";
@@ -25,7 +26,7 @@ async function main() {
   }));
 
   for (const subject of subjectRows) {
-    if(subject.slug==="math-profile"){await installProfile(prisma,subject.id); continue;}
+    if(subject.slug==="math-profile"){await installProfile(prisma,subject.id);await installFull(prisma,subject.id); continue;}
     const number = await prisma.taskNumber.upsert({
       where: { subjectId_number: { subjectId: subject.id, number: 1 } },
       update: { title: subject.slug === "russian" ? "Орфоэпические нормы" : "Вычисления и преобразования", answerType: AnswerType.INTEGER },

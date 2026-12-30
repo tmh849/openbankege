@@ -24,7 +24,7 @@ test("настройка тренировки на мобильном экран
   await page.getByRole("button",{name:"Поставить максимум"}).click();
   await expect(quantity).toHaveValue("8");
   await quantity.fill("5");
-  await page.getByRole("textbox",{name:"Количество задач №2"}).fill("2");
+  await page.getByRole("textbox",{name:"Количество задач №2",exact:true}).fill("2");
   await page.getByRole("button",{name:"Далее"}).click();
   await page.getByRole("radio",{name:"Только задачи с ошибками"}).check();
   await expect(page.locator("main").getByRole("alert")).toContainText("доступно 0 задач");
@@ -232,8 +232,7 @@ test("профиль — список второй части и трениро�
   const next=page.getByRole("button",{name:"Далее"});
   await next.click();
   await expect(page.locator(".number-row")).toHaveCount(19);
-  await page.getByText("Подтипы задания №19",{exact:true}).click();
-  await expect(page.getByText("Делимость и остатки",{exact:true})).toBeVisible();
+  await expect(page.getByLabel("Подтип задания №19").locator("option").filter({hasText:"Делимость и остатки"})).toHaveCount(1);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByLabel("Подтип задания №6",{exact:true}).selectOption("Логарифмические уравнения");
   const count=page.getByLabel("Количество задач №6",{exact:true});

@@ -63,7 +63,21 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
   const validTime = timeMode !== "LIMIT" || (validInteger(minutes) && Number(minutes) >= 1 && Number(minutes) <= 1440);
   const chosenBanks = catalog.sources.filter(s => sourceIds.includes(s.id));
   const maxTotal = numbers.reduce((sum, n) => sum + maxFor(n.id), 0);
+  const [backup,setBackup]=useState("");
+  const missingNumbers=numbers.filter(n=>!numberCount(catalog,subjectId,sourceIds,n.id,"all"));
+  const extra=availableBanks.find(b=>b.slug==="profile-full");
+  const ready=numbers.length===19&&missingNumbers.every(n=>extra&&numberCount(catalog,subjectId,[extra.id],n.id,"all"));
+  function createVariant(){
+    if(!ready)return;
+    const add=missingNumbers.length&&extra?extra.id:"";
+    if(add)setSourceIds([...sourceIds,add]);
+    setBackup(add);
+    setKinds({});setFilter("all");setOrder("number");
+    setQuantities(Object.fromEntries(numbers.map(n=>[n.id,"1"])));
+    go(3);
+  }
   const config: PracticeConfig = {
+    ...(backup&&sourceIds.includes(backup)?{backup}:{}),
     subjectId, sourceIds,
     quantities: numbers.filter(n => parsedCount(n.id) > 0).map(n => ({ taskNumberId: n.id, ...(kinds[n.id]?{subtype:kinds[n.id]}:{}), count: parsedCount(n.id) })),
     timeMode, timeLimitMinutes: timeMode === "LIMIT" ? Number(minutes) : null,
@@ -71,6 +85,7 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
   };
 
   function go(next: number) {
+    if(next<2)setBackup("");
     setError("");  setStep(next);
     if (window.innerWidth < 768) window.scrollTo({top: 0, behavior: "auto"});
   }
@@ -148,17 +163,14 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
                 const info=isProfile?profile[n.number-1]:undefined;
                 return <div key={n.id} className="number-row">
                   {info&&(n.number===1||n.number===13)&&<h3 className="w-full text-sm font-semibold text-blue-800">{n.number===1?"Часть 1 · Краткий ответ":"Часть 2 · Развёрнутый ответ"}</h3>}
-                  <div className="number-main"><span className="number-tag">{n.number}</span><div><label htmlFor={`qty-${n.id}`}><strong>{n.title}</strong></label><small>{n.topic ? n.topic + " · " : ""}{info?.isPartTwo?"до "+info.maxScore+" баллов · пока недоступно":"доступно "+max}</small></div></div>
-                  {!info?.isPartTwo&&<div className="quantity-control">
+                  <div className="number-main"><span className="number-tag">{n.number}</span><div><label htmlFor={`qty-${n.id}`}><strong>{n.title}</strong></label><small>{n.topic ? n.topic + " · " : ""}{info?.isPartTwo?"до "+info.maxScore+" баллов · доступно "+max:"доступно "+max}</small></div></div>
+                  {<div className="quantity-control">
                     <button type="button" className="quantity-button" aria-label={`Уменьшить количество задания №${n.number}`} disabled={count <= 0} onClick={() => setQuantities(q => ({...q,[n.id]:String(Math.max(0,count-1))}))}><Minus size={17}/></button>
                     <input id={`qty-${n.id}`} aria-label={`Количество задач №${n.number}`} aria-invalid={tooMany || malformed} aria-describedby={tooMany || malformed ? errorId : undefined} inputMode="numeric" value={value}
                       onChange={e => setQuantities(q => ({...q,[n.id]:e.target.value}))}/>
                     <button type="button" className="quantity-button" aria-label={`Увеличить количество задания №${n.number}`} disabled={count >= max} onClick={() => setQuantities(q => ({...q,[n.id]:String(count+1)}))}><Plus size={17}/></button>
                   </div>}
-                  {info&&(info.isPartTwo?
-                    <details className="w-full text-sm"><summary className="cursor-pointer text-blue-700">Подтипы задания №{n.number}</summary>
-                      <ul className="list-disc space-y-1 py-2 pl-5">{info.subtypes.map(kind=><li key={kind}>{kind}</li>)}</ul>
-                    </details>:
+                  {info&&(
                     <select className="min-h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 text-sm" aria-label={"Подтип задания №"+n.number}
                       value={kinds[n.id]??""} onChange={e=>{
                         const kind=e.target.value;
@@ -205,7 +217,7 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
             <div className="review-row"><div><span>Банки задач</span><ul>{chosenBanks.map(s => <li key={s.id}>{s.name}</li>)}</ul></div><button type="button" onClick={() => go(1)}>Изменить</button></div>
             <div className="review-row"><div><span>Задания</span><ul>{numbers.filter(n => parsedCount(n.id) > 0).map(n => <li key={n.id}>№{n.number} · {kinds[n.id]&&kinds[n.id]+" · "}{parsedCount(n.id)} {taskWord(parsedCount(n.id))}</li>)}</ul></div><button type="button" onClick={() => go(2)}>Изменить</button></div>
             <div className="review-row"><div><span>Условия</span><strong>{describeTime(timeMode, config.timeLimitMinutes)} · {order === "number" ? "По номерам" : "Перемешать"}</strong><p>{filterLabels[filter]} · {feedback === "end" ? "Ответы в конце" : "Ответы сразу"}</p></div><button type="button" onClick={() => go(3)}>Изменить</button></div>
-            <div className="notice"><SlidersHorizontal size={19}/><p>После старта ответы сохраняются автоматически. Разборы откроются после завершения.</p></div>
+            <div className="notice"><SlidersHorizontal size={19}/><p>Краткие ответы подтвердите кнопкой «Сохранить». Задачи второй части решайте на бумаге и оцените после завершения.</p></div>
           </div>}
           {error && <p className="notice warning" role="alert">{error}</p>}
           <div className="wizard-actions">
@@ -214,6 +226,7 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
           </div>
         </>
       </section>
+      <div className="summary-stack space-y-4">
       <aside className="panel summary-panel" aria-label="Текущая подборка">
         <h2>Твоя подборка</h2>
         <div className="summary-total" aria-live="polite"><strong>{total}</strong><span>{taskWord(total)} выбрано</span></div>
@@ -225,6 +238,14 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
         </dl>
         <div className="summary-note"><Clock3 size={17}/><span>Время начнёт отсчитываться только после старта тренировки.</span></div>
       </aside>
+      {step===2&&isProfile&&<section className="panel space-y-3 p-5" aria-label="Случайный вариант">
+        <h2 className="font-semibold">Случайный вариант</h2>
+        <p className="text-sm leading-relaxed text-slate-600">19 заданий, по одному каждого номера. При старте случайно выберем задачи из ваших банков. Количество и фильтры сбросятся.</p>
+        {!ready?<p className="text-sm text-amber-800">Для полного варианта нужен активный банк с заданиями всех 19 номеров.</p>:!!missingNumbers.length&&<p className="text-sm text-blue-800">Задания № {missingNumbers.map(n=>n.number).join(", ")} добавим из банка «{extra?.name}».</p>}
+        <Button type="button" className="w-full" disabled={!ready} onClick={createVariant}>Создать вариант</Button>
+        <p className="text-xs text-slate-500">Дальше можно настроить время.</p>
+      </section>}
+      </div>
     </div>
   </>;
 }

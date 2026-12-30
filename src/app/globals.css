@@ -256,7 +256,8 @@ input[aria-invalid="true"] { color: var(--danger); background: #fff3ef; }
   .subject-card { padding: 22px; gap: 16px; }
   .builder-grid { grid-template-columns: minmax(0,1fr) 274px; gap: 18px; }
   .builder-panel { padding: 28px; }
-  .summary-panel { position: sticky; top: 20px; padding: 22px; }
+  .summary-stack { position: sticky; top: 20px; }
+  .summary-panel { padding: 22px; }
   .stepper { margin-bottom: 26px; }
   .step { padding-bottom: 13px; gap: 9px; }
   .step-chevron { display: inline; margin-left: auto; color: #a5b0c1; }

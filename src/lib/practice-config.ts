@@ -9,7 +9,7 @@ export type CountRow = { subjectId: string; sourceId: string; taskNumberId: stri
 export type Catalog = { subjects: CatalogSubject[]; sources: CatalogSource[]; counts: Record<HistoryFilter, CountRow[]> };
 
 export const practiceConfigSchema = z.strictObject({
-  subjectId: z.uuid(),
+  subjectId: z.uuid(),backup:z.uuid().optional(),
   sourceIds: z.array(z.uuid()).min(1).max(200).refine(ids => new Set(ids).size === ids.length, "Выберите уникальные банки"),
   quantities: z.array(z.strictObject({ taskNumberId: z.uuid(), subtype:z.string().trim().min(1).max(200).optional(), count: z.number().int().positive().max(100000) }))
     .min(1).max(200).refine(rows => new Set(rows.map(r => r.taskNumberId)).size === rows.length, "Номера заданий повторяются"),
