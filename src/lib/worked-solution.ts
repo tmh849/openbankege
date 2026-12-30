@@ -1,4 +1,5 @@
 import {training,guide,reserve} from "../../prisma/profile-bank";
+import {practicum} from "../../prisma/practicum";
 import {completeBank} from "../../prisma/full";
 import {solutionFigure} from "./solution-figure";
 import {shortSteps} from "./short-steps";
@@ -11,6 +12,10 @@ const f=String.raw;
 function lessons(){
   if(cache)return cache;
   const items=new Map<string,Lesson>();
+  for(const original of practicum()){
+    const {number,kind,k}=original;
+    if([1,3,14,17].includes(number))items.set(original.statement,{original,code:"p"+number+"-"+kind,k});
+  }
   for(const original of completeBank()){
     const [,number,kind,k]=original.externalId.split("-");
     items.set(original.statement.trim(),{original,code:number+"-"+kind,k:Number(k)});
@@ -80,6 +85,7 @@ export function workedSolution(statement:string,answer:string,solution:string){
   const item=lessons().get(statement);
   if(!item||item.original.answer!==answer||item.original.solution!==solution)return {answer,solution};
   const {code,k,intro}=item;
+  if(code.startsWith("p"))return {answer,solution,figure:solutionFigure(code,k)};
   const [body,rubric]=solution.split("\nКритерии самопроверки");
   const steps=intro?[intro,body]:rubric?partTwo(code,k):guideSteps(code)??shortSteps(code,k);
   if(!steps.length)return {answer,solution};

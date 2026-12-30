@@ -1,6 +1,6 @@
 import {createHash} from "node:crypto";
 import type {PrismaClient} from "@prisma/client";
-import {profile} from "../src/lib/math-profile";
+import {originalKinds,profile} from "../src/lib/math-profile";
 
 type Item={number:number;subtype:string;statement:string;answer:string;solution:string;externalId:string};
 export function completeBank(){
@@ -8,7 +8,7 @@ export function completeBank(){
   for(let k=2;k<=6;k++){
     function add(number:number,kind:number,statement:string,answer:string|number,solution:string,...criteria:string[]){
       const meta=profile[number-1];
-      const subtype=meta.subtypes.slice(-3)[kind];
+      const subtype=originalKinds[number-1][kind];
       if(meta.isPartTwo&&criteria.length!==meta.maxScore)throw Error("Проверьте критерии №"+number);
       const rubric=criteria.length?"\nКритерии самопроверки\nНачните с нуля. Добавьте по одному баллу за каждый выполненный пункт.\n"+criteria.map(c=>"• "+c).join("\n"):"";
       rows.push({number,subtype,statement,answer:String(answer).replace(".",","),solution:solution+rubric,externalId:["full",number,kind,k].join("-")});

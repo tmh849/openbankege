@@ -1,3 +1,4 @@
+import {extraTypes} from "./extension-types";
 // Подтипы — учебная классификация платформы. Порядок первых двух в части 1
 // также задаёт разметку нечётных и чётных авторских вариантов.
 const rows: [string,string,number,string[]][] = [
@@ -21,8 +22,9 @@ const rows: [string,string,number,string[]][] = [
   ["Задачи с параметром", "Алгебра", 4, ["Уравнения","Неравенства","Системы","Модуль","Графический метод","Количество решений","Модуль квадратного трёхчлена", "Знаки корней по теореме Виета", "Касание прямой и окружности"]],
   ["Числа и их свойства", "Дискретная математика", 4, ["Делимость и остатки","Цифры и запись числа","Последовательности","Целочисленные уравнения","Комбинаторика","Оценка и пример","Максимальное произведение", "Выбор несоседних чисел", "Достижимость за несколько ходов"]]
 ];
+export const originalKinds=rows.map(row=>row[3].slice(-3));
 export const profile=rows.map(([title,topic,maxScore,subtypes],i)=>({
-  number:i+1,title,topic,maxScore,subtypes,
+  number:i+1,title,topic,maxScore,subtypes:[...subtypes,...extraTypes[i+1]],
   isPartTwo:i>=12,answerType:i>=12?"LONG_TEXT" as const:"DECIMAL" as const
 }));
 
