@@ -18,17 +18,15 @@ function shuffle<T>(list:T[]) {
 
 export async function startPractice(userId:string, config:PracticeConfig){
   const pool=await prisma.task.findMany({
-    where:{AND:[eligible(userId,config.filter),{subjectId:config.subjectId,sourceId:{in:config.sourceIds},
+    where:{AND:[eligible(userId,config.filter),...(config.original?[{source:{slug:"yashchenko-2027"},externalId:{startsWith:"ya26-v"+String(config.original).padStart(2,"0")+"-"}}]:[]),{subjectId:config.subjectId,sourceId:{in:config.sourceIds},
       OR:config.quantities.map(q=>({taskNumberId:q.taskNumberId,subtype:q.subtype}))}]},
-    select:{id:true,sourceId:true,taskNumberId:true,taskNumber:{select:{number:true}}}
+    select:{id:true,externalId:true,sourceId:true,taskNumberId:true,taskNumber:{select:{number:true}}}
   });
   const selected:typeof pool=[];
   for(const q of config.quantities){
-    const choices=pool.filter(t=>t.taskNumberId===q.taskNumberId);
+    const choices=pool.filter(t=>t.taskNumberId===q.taskNumberId&&(!config.original||t.externalId==="ya26-v"+String(config.original).padStart(2,"0")+"-"+String(t.taskNumber.number).padStart(2,"0")));
     if(choices.length<q.count) return null;
-    const preferred=shuffle(choices.filter(t=>t.sourceId!==config.backup));
-    const reserve=shuffle(choices.filter(t=>t.sourceId===config.backup));
-    selected.push(...preferred.concat(reserve).slice(0,q.count));
+    selected.push(...shuffle(choices).slice(0,q.count));
   }
   if(config.order==="shuffle")shuffle(selected);
   else selected.sort((a,b)=>a.taskNumber.number-b.taskNumber.number);
@@ -144,7 +142,7 @@ export async function sessionView(userId:string,input:Action){
     const solutions:Record<string,{answer:string;solution:string;figure?:string;correct:boolean|null;score:number;assessed:boolean}>={};
     if(s.status==="FINISHED"||s.status==="EXPIRED"){
       const keys=await db.taskAnswerKey.findMany({where:{taskId:{in:rows.map(r=>r.taskId)}},
-        select:{taskId:true,correctAnswer:true,acceptedAnswers:true,solutionMarkdown:true}});
+        select:{taskId:true,correctAnswer:true,acceptedAnswers:true,solutionImages:true,solutionMarkdown:true}});
       const index=new Map(keys.map(k=>[k.taskId,k]));
       let totalScore=0;
       for(const row of rows){
@@ -157,6 +155,8 @@ export async function sessionView(userId:string,input:Action){
         const score=manual?(attempt?.score??0):correct?row.task.taskNumber.maxScore:0;
         totalScore+=score;
         solutions[row.id]={...workedSolution(row.task.statementMarkdown,String(key?.correctAnswer??"Нет эталона"),key?.solutionMarkdown??"Разбор пока недоступен"),correct,score,assessed};
+        const picture=Array.isArray(key?.solutionImages)?key.solutionImages[0]:null;
+        if(typeof picture==="string"&&picture.startsWith("data:image/webp;base64,"))solutions[row.id].figure=picture;
         if(wasActive && attempt && correct!==null){
           await db.attempt.update({where:{id:attempt.id},data:{isCorrect:correct,score,status:correct?"CORRECT":"INCORRECT"}});
         }

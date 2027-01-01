@@ -27,7 +27,13 @@ export async function getCatalog(userId?: string): Promise<Catalog> {
   const counts = userId
     ? Object.fromEntries(await Promise.all(filters.map(async filter => [filter, filter === "all" ? all : await group(eligible(userId,filter))] as const))) as Catalog["counts"]
     : { all, excludeCorrect: all, mistakes: [], new: all };
-  return { subjects, sources, counts };
+  const book=await prisma.task.findMany({where:{AND:[eligible(userId,"all"),{
+    subject:{slug:"math-profile"},source:{slug:"yashchenko-2027"},externalId:{startsWith:"ya26-v"}
+  }]},select:{externalId:true,taskNumber:{select:{number:true}}}});
+  const ids=new Set(book.filter(t=>t.externalId?.endsWith("-"+String(t.taskNumber.number).padStart(2,"0"))).map(t=>t.externalId));
+  const originals=Array.from({length:36},(_,i)=>i+1).filter(v=>Array.from({length:19},(_,i)=>i+1)
+    .every(n=>ids.has("ya26-v"+String(v).padStart(2,"0")+"-"+String(n).padStart(2,"0"))));
+  return { subjects, sources, counts, originals };
 }
 
 export async function getStats(userId: string) {

@@ -8,6 +8,10 @@ test("случайный вариант и сохранение самооцен
   await page.getByRole("checkbox",{name:/Авторские задачи/}).check();
   await button("Далее").click();
   await expect(page.getByRole("region",{name:"Случайный вариант"})).toContainText("13, 14, 15, 16, 17, 18, 19");
+  await expect(button("Создать вариант")).toBeDisabled();
+  await button("Назад").click();
+  await page.getByRole("checkbox",{name:/Полные варианты/}).check();
+  await button("Далее").click();
   await button("Создать вариант").click();
   await expect(page.getByRole("complementary",{name:"Текущая подборка"}).getByText("19",{exact:true})).toBeVisible();
   await button("Далее").click();
@@ -19,7 +23,7 @@ test("случайный вариант и сохранение самооцен
   const dto=await (await post({action:"sync"})).json();
   expect(dto.solutions).toBeUndefined();
   expect(dto.tasks.map((t:{number:number})=>t.number)).toEqual(Array.from({length:19},(_,i)=>i+1));
-  expect(dto.tasks.slice(0,12).every((t:{source:string})=>t.source.includes("Авторские задачи"))).toBeTruthy();
+  expect(dto.tasks.every((t:{source:string})=>/Авторские задачи|Полные варианты/.test(t.source))).toBeTruthy();
   const assess=(index:number,points:number)=>post({action:"assess",grade:{id:dto.tasks[index].id,points}});
   expect((await assess(18,3)).ok()).toBeFalsy();
   await nav.getByText("19",{exact:true}).click();

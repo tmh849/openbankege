@@ -63,29 +63,28 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
   const validTime = timeMode !== "LIMIT" || (validInteger(minutes) && Number(minutes) >= 1 && Number(minutes) <= 1440);
   const chosenBanks = catalog.sources.filter(s => sourceIds.includes(s.id));
   const maxTotal = numbers.reduce((sum, n) => sum + maxFor(n.id), 0);
-  const [backup,setBackup]=useState("");
+  const [original,setOriginal]=useState<number>();
+  const [edition,setEdition]=useState(0);
+  const book=chosenBanks.find(s=>s.slug==="yashchenko-2027");
+  const variants=catalog.originals??[];
   const missingNumbers=numbers.filter(n=>!numberCount(catalog,subjectId,sourceIds,n.id,"all"));
-  const extra=availableBanks.find(b=>b.slug==="profile-full");
-  const ready=numbers.length===19&&missingNumbers.every(n=>extra&&numberCount(catalog,subjectId,[extra.id],n.id,"all"));
-  function createVariant(){
-    if(!ready)return;
-    const add=missingNumbers.length&&extra?extra.id:"";
-    if(add)setSourceIds([...sourceIds,add]);
-    setBackup(add);
+  const ready=numbers.length===19&&!missingNumbers.length;
+  function createVariant(v?:number){
+    if(v?(!book||!variants.includes(v)):!ready)return;
+    setOriginal(v);
     setKinds({});setFilter("all");setOrder("number");
     setQuantities(Object.fromEntries(numbers.map(n=>[n.id,"1"])));
     go(3);
   }
   const config: PracticeConfig = {
-    ...(backup&&sourceIds.includes(backup)?{backup}:{}),
-    subjectId, sourceIds,
+    original, subjectId, sourceIds:original&&book?[book.id]:sourceIds,
     quantities: numbers.filter(n => parsedCount(n.id) > 0).map(n => ({ taskNumberId: n.id, ...(kinds[n.id]?{subtype:kinds[n.id]}:{}), count: parsedCount(n.id) })),
     timeMode, timeLimitMinutes: timeMode === "LIMIT" ? Number(minutes) : null,
     order, filter, feedback,
   };
 
   function go(next: number) {
-    if(next<2)setBackup("");
+    if(next<3)setOriginal(undefined);
     setError("");  setStep(next);
     if (window.innerWidth < 768) window.scrollTo({top: 0, behavior: "auto"});
   }
@@ -120,6 +119,14 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
     finally { setPending(false); }
   }
 
+  const bookPicker=isProfile&&book?<section className="panel space-y-3 p-5" aria-label="Варианты из сборника">
+        <h2 className="font-semibold">Сборник Ященко 2026</h2>
+        <p className="text-sm text-slate-600">Все 19 заданий в порядке из книги. Другие банки в этот вариант не войдут.</p>
+        {variants.length?<><select className="w-full rounded-lg border p-3" aria-label="Вариант из сборника" value={edition||variants[0]} onChange={e=>setEdition(Number(e.target.value))}>
+          {variants.map(v=><option key={v} value={v}>Вариант {v}</option>)}</select>
+        <Button type="button" className="w-full" onClick={()=>createVariant(edition||variants[0])}>Открыть вариант</Button></>:<p>Полных вариантов пока нет.</p>}
+      </section>:null;
+
   return <>
     <Link href="/" className="back-link"><ArrowLeft size={17}/> На главную</Link>
     <div className="page-title"><div><h1>Новая тренировка</h1><p>Собери свою подборку заданий ЕГЭ.</p></div></div>
@@ -151,6 +158,7 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
               </label>)}
               {!availableBanks.length && <p className="muted">Для выбранного предмета пока нет доступных задач.</p>}
             </fieldset>
+            {bookPicker}
             <p className="helper-text">{subject?.slug==="math-profile"?"Условия, чертежи и ответы доступны прямо в тренировке.":"Здесь показаны активные банки с опубликованными задачами."}</p>
           </>}
           {step === 2 && <>
@@ -199,10 +207,10 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
             {timeMode === "LIMIT" && <div className="time-input-row"><div><label htmlFor="minutes">Лимит времени</label><small>235 минут — 3 часа 55 минут</small></div><div className="time-input"><input id="minutes" inputMode="numeric" value={minutes} onChange={e => setMinutes(e.target.value)} aria-invalid={!validTime}/><span>мин</span></div></div>}
             {!validTime && <p className="error-text" role="alert">Укажи целое число от 1 до 1440 минут.</p>}
             </fieldset>
-            <fieldset><legend>Порядок заданий</legend><div className="segmented">
+            <fieldset disabled={!!original}><legend>Порядок заданий</legend><div className="segmented">
               {([["number","По номерам"],["shuffle","Перемешать"]] as const).map(([v,label]) => <label key={v}><input type="radio" name="order" checked={order === v} onChange={() => setOrder(v)}/><span>{label}</span></label>)}
             </div></fieldset>
-            <fieldset><legend>Какие задачи включать</legend><div className="choices compact-choices">
+            <fieldset disabled={!!original}><legend>Какие задачи включать</legend><div className="choices compact-choices">
               {filters.map(v => <label key={v} className={`choice ${filter === v ? "selected" : ""}`}><input type="radio" name="historyFilter" checked={filter === v} onChange={() => setFilter(v)}/><span className="choice-text"><strong>{filterLabels[v]}</strong></span></label>)}
             </div>
             <p className="helper-text">Учитываются предыдущие тренировки гостевого профиля. Новыми считаются задачи, которые ещё не открывались.</p>
@@ -214,7 +222,7 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
           </div>}
           {step === 4 && <div className="review">
             <div className="review-row"><div><span>Предмет</span><strong>{subject?.name ?? "—"}</strong></div><button type="button" onClick={() => go(0)}>Изменить</button></div>
-            <div className="review-row"><div><span>Банки задач</span><ul>{chosenBanks.map(s => <li key={s.id}>{s.name}</li>)}</ul></div><button type="button" onClick={() => go(1)}>Изменить</button></div>
+            <div className="review-row"><div><span>Банки задач</span><ul>{chosenBanks.filter(s=>!original||s===book).map(s => <li key={s.id}>{s.name}</li>)}</ul></div><button type="button" onClick={() => go(1)}>Изменить</button></div>
             <div className="review-row"><div><span>Задания</span><ul>{numbers.filter(n => parsedCount(n.id) > 0).map(n => <li key={n.id}>№{n.number} · {kinds[n.id]&&kinds[n.id]+" · "}{parsedCount(n.id)} {taskWord(parsedCount(n.id))}</li>)}</ul></div><button type="button" onClick={() => go(2)}>Изменить</button></div>
             <div className="review-row"><div><span>Условия</span><strong>{describeTime(timeMode, config.timeLimitMinutes)} · {order === "number" ? "По номерам" : "Перемешать"}</strong><p>{filterLabels[filter]} · {feedback === "end" ? "Ответы в конце" : "Ответы сразу"}</p></div><button type="button" onClick={() => go(3)}>Изменить</button></div>
             <div className="notice"><SlidersHorizontal size={19}/><p>Краткие ответы подтвердите кнопкой «Сохранить». Задачи второй части решайте на бумаге и оцените после завершения.</p></div>
@@ -232,17 +240,18 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
         <div className="summary-total" aria-live="polite"><strong>{total}</strong><span>{taskWord(total)} выбрано</span></div>
         <dl className="summary-details">
           <div><dt>Предмет</dt><dd>{subject?.name ?? "Не выбран"}</dd></div>
-          <div><dt>Банки</dt><dd>{sourceIds.length || "Не выбраны"}</dd></div>
+          <div><dt>Банки</dt><dd>{original?"Сборник Ященко 2026 · Вариант "+original:sourceIds.length || "Не выбраны"}</dd></div>
           <div><dt>Время</dt><dd>{describeTime(timeMode, config.timeLimitMinutes)}</dd></div>
           <div><dt>Порядок</dt><dd>{order === "number" ? "По номерам" : "Перемешать"}</dd></div>
         </dl>
         <div className="summary-note"><Clock3 size={17}/><span>Время начнёт отсчитываться только после старта тренировки.</span></div>
       </aside>
+      {step===2&&bookPicker}
       {step===2&&isProfile&&<section className="panel space-y-3 p-5" aria-label="Случайный вариант">
         <h2 className="font-semibold">Случайный вариант</h2>
         <p className="text-sm leading-relaxed text-slate-600">19 заданий, по одному каждого номера. При старте случайно выберем задачи из ваших банков. Количество и фильтры сбросятся.</p>
-        {!ready?<p className="text-sm text-amber-800">Для полного варианта нужен активный банк с заданиями всех 19 номеров.</p>:!!missingNumbers.length&&<p className="text-sm text-blue-800">Задания № {missingNumbers.map(n=>n.number).join(", ")} добавим из банка «{extra?.name}».</p>}
-        <Button type="button" className="w-full" disabled={!ready} onClick={createVariant}>Создать вариант</Button>
+        {!ready&&<p className="text-sm text-amber-800">В выбранных банках не хватает заданий № {missingNumbers.map(n=>n.number).join(", ")}. Выбери дополнительные банки.</p>}
+        <Button type="button" className="w-full" disabled={!ready} onClick={()=>createVariant()}>Создать вариант</Button>
         <p className="text-xs text-slate-500">Дальше можно настроить время.</p>
       </section>}
       </div>

@@ -15,6 +15,7 @@ function clock(ms:number){
 }
 export function Runner({initial}:{initial:View}){
   const [view,setView]=useState(initial);
+  const [visited,setVisited]=useState(()=>new Set([initial.current]));
   const [position,setPosition]=useState(initial.current);
   const [draft,setDraft]=useState<Edits>({});
   const [message,setMessage]=useState("");
@@ -92,7 +93,7 @@ export function Runner({initial}:{initial:View}){
     clearTimeout(debounce.current);debounce.current=setTimeout(()=>send(),500);
   }
   function move(n:number){
-    clearTimeout(debounce.current);setNotice("");setEditing(false);setPosition(n);send("sync",n);
+    clearTimeout(debounce.current);setNotice("");setEditing(false);setVisited(prev=>new Set(prev).add(n));setPosition(n);send("sync",n);
   }
   function save(){
     if(locked||saved)return;
@@ -141,7 +142,7 @@ export function Runner({initial}:{initial:View}){
       <nav aria-label="Задачи" className="flex flex-wrap gap-2">{view.tasks.map(t=>{
         const item=draft[t.id]??t;
         return <button key={t.id} disabled={locked} title={t.type==="LONG_TEXT"?"Самопроверка":item.marked?"Пропущено":item.confirmed?"Ответ сохранён":item.answer?"Ответ не сохранён":"Без ответа"} aria-current={position===t.position?"step":undefined}
-          className={"size-11 rounded-lg border "+(position===t.position?"ring-2 ring-blue-600 ":"")+(item.marked?"bg-amber-100":item.confirmed?"bg-sky-100":t.opened?"bg-slate-100":"bg-white")}
+          className={"size-11 rounded-lg border "+(position===t.position?"!bg-blue-700 !text-white ring-2 ring-blue-300":item.marked?"!bg-amber-100":item.confirmed?"!bg-sky-100":t.opened||visited.has(t.position)?"!bg-slate-200 !border-slate-400":"bg-white")}
           onClick={()=>move(t.position)}>{t.position}</button>
       })}</nav>
       <article className="overflow-hidden rounded-2xl border border-slate-200 bg-[#f7faff]">
@@ -286,7 +287,7 @@ function Results({view,update}:{view:View;update:(v:View)=>void}){
               <p className="muted text-sm">Задание №{t.number} · Полученные баллы — {result.score}/{t.maxScore} · {[t.source,t.year,t.variant].filter(Boolean).join(" · ")}</p>
               <Statement task={t}/>
               <h3 className="font-semibold">Решение</h3>
-              {open&&result.figure&&<Diagram src={result.figure} solution/>}
+              {open&&result.figure&&<Diagram src={result.figure} scan={result.figure.startsWith("data:image/webp")} solution/>}
               {open&&<Content text={result.solution}/>}
               {t.type==="LONG_TEXT"&&<fieldset className="space-y-2 rounded-xl bg-white p-3" disabled={!!saving}>
                 <legend className="font-semibold">Самопроверка · до {t.maxScore} баллов</legend>

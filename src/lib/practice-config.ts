@@ -6,10 +6,10 @@ export type CatalogSource = { id: string; slug: string; name: string };
 export type CatalogNumber = { id: string; number: number; title: string; topic: string | null };
 export type CatalogSubject = { id: string; slug: string; name: string; taskNumbers: CatalogNumber[] };
 export type CountRow = { subjectId: string; sourceId: string; taskNumberId: string; subtype?:string|null; count: number };
-export type Catalog = { subjects: CatalogSubject[]; sources: CatalogSource[]; counts: Record<HistoryFilter, CountRow[]> };
+export type Catalog = { originals?:number[]; subjects: CatalogSubject[]; sources: CatalogSource[]; counts: Record<HistoryFilter, CountRow[]> };
 
 export const practiceConfigSchema = z.strictObject({
-  subjectId: z.uuid(),backup:z.uuid().optional(),
+  subjectId: z.uuid(),original:z.int().min(1).max(36).optional(),
   sourceIds: z.array(z.uuid()).min(1).max(200).refine(ids => new Set(ids).size === ids.length, "Выберите уникальные банки"),
   quantities: z.array(z.strictObject({ taskNumberId: z.uuid(), subtype:z.string().trim().min(1).max(200).optional(), count: z.number().int().positive().max(100000) }))
     .min(1).max(200).refine(rows => new Set(rows.map(r => r.taskNumberId)).size === rows.length, "Номера заданий повторяются"),
@@ -40,6 +40,10 @@ export function validateAvailability(catalog: Catalog, config: PracticeConfig): 
   if (config.sourceIds.some(id => !catalog.sources.some(s => s.id === id) || bankCount(catalog, config.subjectId, id) === 0)) {
     return "Один из выбранных банков недоступен для этого предмета.";
   }
+  if(config.original && (subject.slug!=="math-profile" || !catalog.originals?.includes(config.original) ||
+    config.sourceIds.length!==1 || !catalog.sources.some(s=>s.id===config.sourceIds[0]&&s.slug==="yashchenko-2027") ||
+    config.order!=="number" || config.filter!=="all" || config.quantities.length!==19 ||
+    config.quantities.some(q=>q.count!==1||q.subtype)))return "Вариант недоступен. Обновите список банков.";
   for (const row of config.quantities) {
     const number = subject.taskNumbers.find(n => n.id === row.taskNumberId);
     if (!number) return "Номер задания не относится к выбранному предмету.";

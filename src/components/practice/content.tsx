@@ -1,7 +1,7 @@
 import katex from "katex";
 import Image from "next/image";
 import {fractionTex} from "@/lib/formula";
-import {useEffect,useRef} from "react";
+import {useEffect,useRef,useState} from "react";
 
 function inline(text:string){
   return text.split(/(\$[^$\n]+\$)/g).map((chunk,i)=>{
@@ -13,9 +13,22 @@ function inline(text:string){
   });
 }
 
-export function Diagram({src,solution=false}:{src:string;solution?:boolean}){
+export function Diagram({src,solution=false,scan=false}:{src:string;solution?:boolean;scan?:boolean}){
+  const [zoom,setZoom]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
-  const img=<Image src={src} width={450} height={420} unoptimized alt={solution?"Построения и обозначения к решению":"Чертёж к задаче"} className="h-auto w-full object-contain"/>;
+  const img=<Image src={src} width={450} height={420} unoptimized alt={scan?(solution?"Ответ из сборника":"Условие задания из сборника"):solution?"Построения и обозначения к решению":"Чертёж к задаче"} className="h-auto w-full object-contain"/>;
+  if(scan)return <>
+    <button type="button" className="my-3 block w-full cursor-zoom-in" onClick={()=>{setZoom(false);dialog.current?.showModal()}}>
+      {img}<span className="text-sm text-blue-700">Увеличить {solution?"ответ":"условие"}</span>
+    </button>
+    <dialog ref={dialog} className="m-auto max-h-[92dvh] w-[96vw] max-w-6xl rounded-xl backdrop:bg-black/50">
+      <div className="sticky top-0 z-10 flex justify-between bg-white p-2 text-sm text-blue-700">
+        <button type="button" className="p-3" onClick={()=>setZoom(!zoom)}>{zoom?"По ширине":"Увеличить ×2"}</button>
+        <button type="button" className="p-3" onClick={()=>dialog.current?.close()}>Закрыть</button>
+      </div>
+      <div className="overflow-auto max-h-[76dvh]"><div style={{width:zoom?"200%":"100%"}}>{img}</div></div>
+    </dialog>
+  </>;
   return <>
     <button type="button" className="mx-auto my-6 block w-full max-w-md cursor-zoom-in" aria-label={solution?"Увеличить чертёж решения":"Увеличить чертёж"} onClick={()=>dialog.current?.showModal()}>{img}</button>
     <dialog ref={dialog} className="m-auto w-[94vw] max-w-3xl rounded-xl backdrop:bg-black/50">
@@ -65,6 +78,8 @@ export function Content({text,images=[]}:{text:string;images?:string[]}){
 }
 
 export function Statement({task}:{task:{statement:string;images:string[]}}){
+  if(/^Вариант [0-9]+ · Задание №[0-9]+$/.test(task.statement)&&task.images.length)
+    return <div><p className="text-sm text-slate-600">{task.statement}</p>{task.images.map(src=><Diagram key={src} src={src} scan/>)}</div>;
   return <div className="space-y-3">
     <Content text={task.statement} images={task.images}/>
   </div>;
