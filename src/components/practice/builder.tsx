@@ -3,7 +3,7 @@
 import {profile} from "@/lib/math-profile";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock3, Hourglass, Minus, Plus, SlidersHorizontal, TimerOff } from "lucide-react";
+import { BookOpen, ChevronDown, ArrowLeft, ArrowRight, Check, ChevronRight, Clock3, Hourglass, Minus, Plus, SlidersHorizontal, TimerOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SubjectIcon } from "@/components/subject-icon";
 import {
@@ -119,13 +119,19 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
     finally { setPending(false); }
   }
 
-  const bookPicker=isProfile&&book?<section className="panel space-y-3 p-5" aria-label="Варианты из сборника">
-        <h2 className="font-semibold">Сборник Ященко 2026</h2>
-        <p className="text-sm text-slate-600">Все 19 заданий в порядке из книги. Другие банки в этот вариант не войдут.</p>
-        {variants.length?<><select className="w-full rounded-lg border p-3" aria-label="Вариант из сборника" value={edition||variants[0]} onChange={e=>setEdition(Number(e.target.value))}>
-          {variants.map(v=><option key={v} value={v}>Вариант {v}</option>)}</select>
-        <Button type="button" className="w-full" onClick={()=>createVariant(edition||variants[0])}>Открыть вариант</Button></>:<p>Полных вариантов пока нет.</p>}
-      </section>:null;
+  const bookPicker=isProfile&&book?<section className="book-picker" aria-label="Варианты из сборника">
+    <h2><BookOpen size={21} aria-hidden/>Сборник Ященко 2026</h2>
+    <p>Выбери полный вариант из сборника. Все 19 заданий будут в том же порядке, что и в книге.</p>
+    {variants.length?<div className="book-controls">
+      <label>
+        <select aria-label="Вариант из сборника" value={edition||variants[0]} onChange={e=>setEdition(Number(e.target.value))}>
+          {variants.map(v=><option key={v} value={v}>Вариант {v}</option>)}
+        </select>
+        <ChevronDown size={18} aria-hidden/>
+      </label>
+      <Button type="button" onClick={()=>createVariant(edition||variants[0])}>Открыть вариант <ArrowRight size={17}/></Button>
+    </div>:<p>Полных вариантов пока нет.</p>}
+  </section>:null;
 
   return <>
     <Link href="/" className="back-link"><ArrowLeft size={17}/> На главную</Link>
@@ -158,10 +164,10 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
               </label>)}
               {!availableBanks.length && <p className="muted">Для выбранного предмета пока нет доступных задач.</p>}
             </fieldset>
-            {bookPicker}
             <p className="helper-text">{subject?.slug==="math-profile"?"Условия, чертежи и ответы доступны прямо в тренировке.":"Здесь показаны активные банки с опубликованными задачами."}</p>
           </>}
           {step === 2 && <>
+            {bookPicker}
             <div className="selection-bar"><span><strong>Выбрано {total}</strong> из {maxTotal}</span><div><button type="button" onClick={() => setQuantities(Object.fromEntries(numbers.map(n => [n.id,String(maxFor(n.id))])))}>Взять все</button><button type="button" onClick={() => {setQuantities({});setKinds({})}}>Сбросить</button></div></div>
             <div className="numbers-list">
               {numbers.map(n => {
@@ -246,7 +252,6 @@ export function Builder({ catalog, initialSubject }: { catalog: Catalog; initial
         </dl>
         <div className="summary-note"><Clock3 size={17}/><span>Время начнёт отсчитываться только после старта тренировки.</span></div>
       </aside>
-      {step===2&&bookPicker}
       {step===2&&isProfile&&<section className="panel space-y-3 p-5" aria-label="Случайный вариант">
         <h2 className="font-semibold">Случайный вариант</h2>
         <p className="text-sm leading-relaxed text-slate-600">19 заданий, по одному каждого номера. При старте случайно выберем задачи из ваших банков. Количество и фильтры сбросятся.</p>

@@ -285,3 +285,19 @@ body:has(.training-results) { background: #e5efff; }
 .task-formula, .task-formula .katex-html { white-space: normal; overflow-wrap: normal; }
 .task-formula .katex { font-size: 1.12em; }
 .task-formula .katex-html > .base { padding-block: .1em; }
+
+.task-index { width:44px; height:44px; border-radius:10px; border:1px solid #c6cfdd; color:var(--ink); background:white; font-variant-numeric:tabular-nums; }
+.task-index.recorded { background:var(--primary); color:white; border-color:var(--primary); }
+.task-index[aria-current] { outline:2px solid var(--ink); outline-offset:1px; font-weight:700; }
+.task-index:focus-visible { box-shadow:0 0 0 5px #adbbec; }
+.book-picker { margin:0 0 22px; background:#f6f8ff; padding:16px; border-radius:15px; border:1px solid #d6def6; }
+.book-picker h2 { display:flex; gap:9px; align-items:center; font-size:17px; font-weight:650; }
+.book-picker svg { color:var(--primary); flex-shrink:0; }
+.book-picker p { color:#52617c; margin:7px 0 15px; font-size:14px; line-height:1.55; }
+.book-controls { display:grid; gap:10px; }
+.book-controls label { display:grid; align-items:center; position:relative; }
+.book-controls label svg { position:absolute; right:14px; pointer-events:none; }
+.book-controls select { appearance:none; border-radius:11px; background:white; border:1px solid #c8d2e7; padding:0 40px 0 14px; font-size:16px; font-weight:550; color:var(--ink); width:100%; min-height:46px; }
+.book-controls button { min-height:46px; }
+.book-controls button svg { color:inherit; }
+@media(min-width:640px){.book-controls { grid-template-columns:minmax(0,1fr) auto; }.book-picker { padding:20px; }}

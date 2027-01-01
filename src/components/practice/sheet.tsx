@@ -17,7 +17,7 @@ export function Sheet({task}:{task:View["tasks"][number]}){
     <header className="flex items-center gap-2 border-b border-slate-200 px-4 py-3 sm:px-6">
       <div className="flex flex-1 flex-wrap items-center gap-2">
         <h2 className="font-semibold sm:text-lg">Задание {task.number}</h2>
-        <span className="rounded-lg bg-blue-50 px-2 py-1 text-xs text-blue-700 sm:text-sm">{task.source}</span>
+        <span className="rounded-lg bg-blue-50 px-2 py-1 text-xs text-blue-700 sm:text-sm">{task.source}{task.source==="Сборник Ященко 2026"&&task.variant?" · "+task.variant:""}</span>
       </div>
       <button type="button" className="grid size-11 place-items-center rounded-lg text-slate-600 aria-pressed:bg-blue-100 aria-pressed:text-blue-700" aria-label="Карандаш" aria-pressed={pen} onClick={()=>setPen(!pen)}><Pencil size={19}/></button>
       <button type="button" className="grid size-11 place-items-center text-slate-600 disabled:opacity-40" aria-label="Стереть пометки" disabled={!strokes.length} onClick={()=>setStrokes([])}><Eraser size={20}/></button>
