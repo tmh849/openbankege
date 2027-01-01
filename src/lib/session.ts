@@ -69,7 +69,7 @@ export async function sessionView(userId:string,input:Action){
     let current=rows.reduce((last,r)=> +(r.openedAt??0)>+(last.openedAt??0)?r:last);
     const target=input.position?rows[input.position-1]:current;
     const byId=new Map(rows.map(r=>[r.id,r]));
-    if(!target||input.edits.some(e=>!byId.has(e.id)||byId.get(e.id)?.task.answerType==="LONG_TEXT"))return null;
+    if(!target||input.edits.some(e=>!byId.has(e.id)||(e.answer.startsWith("-")&&byId.get(e.id)?.task.answerType!=="DECIMAL")||byId.get(e.id)?.task.answerType==="LONG_TEXT"))return null;
     if(input.action==="assess"){
       const grade=input.grade!;
       const row=byId.get(grade.id);

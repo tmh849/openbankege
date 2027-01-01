@@ -1,3 +1,4 @@
+import {collection} from "../../prisma/yashchenko";
 import {subtypesFor} from "./math-profile";
 import {createHash} from "node:crypto";
 import {existsSync} from "node:fs";
@@ -29,13 +30,13 @@ function checkTask(t:Entry){
     return;
   }
   if(t.type==="DECIMAL")t.answer=t.answer.replace(".",",");
-  if(!/^[\p{L}\p{Nd},]+$/u.test(t.answer))fail("Ответ нельзя ввести в поле ученика");
+  if(t.type!=="DECIMAL"&&!/^[\p{L}\p{Nd},]+$/u.test(t.answer))fail("Ответ нельзя ввести в поле ученика");
   if(["INTEGER","DIGIT_SEQUENCE"].includes(t.type)&&!/^\d+$/.test(t.answer))fail("Нужны только цифры");
-  if(t.type==="DECIMAL"&&!/^\d+(,\d+)?$/.test(t.answer))fail("Нужен числовой ответ");
+  if(t.type==="DECIMAL"&&!/^-?\d+(,\d+)?$/.test(t.answer))fail("Нужен числовой ответ");
   if(t.subject==="math-profile"&&t.number<=12&&t.type==="INTEGER")t.type="DECIMAL";
 }
 type Edit={id:string;updatedAt:string};
-const names:Record<string,string>={"author":"Авторский банк","fipi":"Открытый банк ФИПИ","past-exams":"ЕГЭ прошлых лет"};
+const names:Record<string,string>={[collection.slug]:collection.name,"author":"Авторский банк","fipi":"Открытый банк ФИПИ","past-exams":"ЕГЭ прошлых лет"};
 
 export async function writeBank(raw:unknown,write:boolean,actorId?:string,edit?:Edit){
   const parsed=parseBatch(raw);

@@ -10,3 +10,6 @@ test-results/
 coverage/
 /private-banks/
 /.bank-images/
+
+# Local collection imports
+yashchenko-*.json

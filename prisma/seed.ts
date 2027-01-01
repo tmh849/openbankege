@@ -1,3 +1,4 @@
+import {registerCollection} from "./yashchenko";
 import {installPracticum} from "../prisma/practicum";
 import {installFull} from "../prisma/full";
 import {installProfile} from "./profile-bank";
@@ -17,6 +18,7 @@ const sources = [
 function hash(value: string) { return createHash("sha256").update(value).digest("hex"); }
 
 async function main() {
+  await registerCollection(prisma);
   const subjectRows = [];
   for (const subject of subjects) subjectRows.push(await prisma.subject.upsert({
     where: { slug: subject.slug }, update: { name: subject.name, isActive: true }, create: subject,

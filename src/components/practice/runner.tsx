@@ -96,6 +96,7 @@ export function Runner({initial}:{initial:View}){
   }
   function save(){
     if(locked||saved)return;
+    if(edit.answer.startsWith("-")&&!/^-\d+(,\d+)?$/.test(edit.answer)){setNotice("Введите число после минуса. ");return}
     setEditing(false);
     clearTimeout(debounce.current);
     const answer=cleanAnswer(edit.answer);
@@ -160,7 +161,7 @@ export function Runner({initial}:{initial:View}){
             aria-describedby="answer-format" value={edit.answer}
             onChange={e=>{
               const raw=e.currentTarget.value;
-              const answer=cleanAnswer(raw);
+              const answer=cleanAnswer(task.type==="DECIMAL"?raw:raw.replace(/^[-−]/,""));
               setNotice(raw===answer?"":"Недопустимые символы удалены. ");
               if(answer!==edit.answer)change(answer,false);
             }}/>
@@ -171,7 +172,7 @@ export function Runner({initial}:{initial:View}){
             <Button type="submit" className={saved?"bg-gray-200 text-gray-700 disabled:opacity-100":"bg-blue-600 hover:bg-blue-700"}
               disabled={locked||saved||!edit.answer}>{saved?"Сохранено":"Сохранить"}</Button>
           </div>
-          <p id="answer-format" className={notice?"text-sm text-red-700":"sr-only"}>{notice}Только буквы, цифры и запятые без пробелов.</p>
+          <p id="answer-format" className={notice?"text-sm text-red-700":"sr-only"}>{notice}Буквы, цифры и запятые без пробелов.{task.type==="DECIMAL"?" Перед числом допустим минус.":""}</p>
         </form>}
         <Report key={task.id} id={task.id}/>
         </div>
