@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "admin:key": "node scripts/admin-key.mjs",
-    "dev": "prisma generate && next dev -H localhost",
+    "dev": "prisma generate && node --env-file=.env --import tsx scripts/print.ts --auto && next dev -H localhost",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint .",

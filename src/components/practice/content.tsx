@@ -79,7 +79,12 @@ export function Content({text,images=[]}:{text:string;images?:string[]}){
 
 export function Statement({task}:{task:{statement:string;images:string[]}}){
   if(/^Вариант [0-9]+ · Задание №[0-9]+$/.test(task.statement)&&task.images.length)
-    return <div><p className="text-sm text-slate-600">{task.statement}</p>{task.images.map(src=><Diagram key={src} src={src} scan/>)}</div>;
+    return <div className="space-y-3 text-base">
+      <p>Печатное условие ещё не установлено. Поместите <code>yashchenko-text.json</code> рядом с <code>package.json</code> и перезапустите сайт через <code>npm run dev</code>.</p>
+      <details><summary className="cursor-pointer text-blue-700">Открыть исходный скан</summary>
+        {task.images.map(src=><Diagram key={src} src={src} scan/>)}
+      </details>
+    </div>;
   return <div className="space-y-3">
     <Content text={task.statement} images={task.images}/>
   </div>;

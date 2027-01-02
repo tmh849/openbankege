@@ -49,3 +49,34 @@ test("Оригинальный вариант сохраняет порядок 
   expect(done.solutions[dto.tasks[3].id].correct).toBe(true);
   expect(done.solutions[dto.tasks[18].id].figure).toContain("data:image/webp");
 });
+
+test("Вариант 26 показывает печатное условие и отдельный векторный чертёж",async({page})=>{
+  test.skip(process.env.TEST_YASHCHENKO!=="1","Требуется локальный сборник");
+  test.setTimeout(100000);
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  await page.goto("/practice?subject=math-profile");
+  await button("Войти как гость").click();
+  await page.getByRole("checkbox",{name:/Практикум/}).check();
+  await page.getByRole("checkbox",{name:/Сборник Ященко 2026/}).check();
+  const chooser=page.getByLabel("Вариант из сборника");
+  await expect(chooser).toHaveCount(0);
+  await button("Далее").click();
+  await expect(chooser.locator("option")).toHaveCount(36);
+  await chooser.selectOption("26");
+  await button("Открыть вариант").click();
+  await button("Далее").click();
+  await button("Начать тренировку").click();
+  const nav=page.getByRole("navigation",{name:"Задачи"});
+  const number=(n:string)=>nav.getByText(n,{exact:true});
+  await number("3").click();
+  const article=page.locator("article");
+  await expect(article).toContainText("Треугольная пирамида");
+  await expect(article).not.toContainText("Увеличить условие");
+  const diagram=article.getByRole("img",{name:"Чертёж к задаче"});
+  await expect(diagram).toHaveAttribute("src",/\.svg$/);
+  await expect.poll(()=>diagram.evaluate(e=>(e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await button("Увеличить чертёж").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await button("Закрыть чертёж").click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
