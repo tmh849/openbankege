@@ -1,3 +1,4 @@
+import {bookDiagram} from "./book-diagrams";
 import {workedSolution} from "./worked-solution";
 import {imagePath} from "./bank-format";
 import {matches} from "./grade";
@@ -157,6 +158,7 @@ export async function sessionView(userId:string,input:Action){
         solutions[row.id]={...workedSolution(row.task.statementMarkdown,String(key?.correctAnswer??"Нет эталона"),key?.solutionMarkdown??"Разбор пока недоступен"),correct,score,assessed};
         const picture=Array.isArray(key?.solutionImages)?key.solutionImages[0]:null;
         if(typeof picture==="string"&&picture.startsWith("data:image/webp;base64,"))solutions[row.id].figure=picture;
+        if(typeof picture==="string"&&picture.startsWith("diagram:"))solutions[row.id].figure=bookDiagram(picture.slice(8));
         if(wasActive && attempt && correct!==null){
           await db.attempt.update({where:{id:attempt.id},data:{isCorrect:correct,score,status:correct?"CORRECT":"INCORRECT"}});
         }

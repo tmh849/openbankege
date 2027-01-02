@@ -1,3 +1,4 @@
+import {installLessons} from "./install-lessons";
 import {createHash} from "node:crypto";
 import {readdirSync,existsSync,readFileSync,mkdirSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
@@ -86,4 +87,4 @@ async function main(){
   console.log("Ященко · опубликовано:",published.length,"· обновлено:",count,"· осталось сканов условий:",scans);
   if(scans)throw Error("Обнаружены изменённые задания со сканами. Проверьте их в админке.");
 }
-main().catch(e=>{console.error(e.message);if(!auto)process.exitCode=1}).finally(()=>db.$disconnect());
+main().then(()=>installLessons(db)).catch(e=>{console.error(e.message);if(!auto)process.exitCode=1}).finally(()=>db.$disconnect());
