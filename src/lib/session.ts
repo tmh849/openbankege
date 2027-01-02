@@ -53,7 +53,7 @@ export async function sessionView(userId:string,input:Action){
     const locked=await db.$queryRaw<{id:string}[]>`SELECT id FROM "PracticeSession" WHERE id=${input.id}::uuid AND "userId"=${userId}::uuid AND "hiddenAt" IS NULL FOR UPDATE`;
     if(!locked.length)return null;
     const s=await db.practiceSession.findUniqueOrThrow({where:{id:input.id},include:{
-      subject:{select:{name:true}},pauses:true,
+      subject:{select:{name:true,slug:true}},pauses:true,
       sessionTasks:{orderBy:{position:"asc"},include:{
         attempts:{orderBy:{createdAt:"desc"},take:1,select:{id:true,userAnswer:true,score:true}},
         task:{select:{statementMarkdown:true,statementImages:true,answerType:true,taskNumber:{select:{number:true,maxScore:true}},source:{select:{name:true}},year:true,variantInfo:true}}
@@ -165,7 +165,7 @@ export async function sessionView(userId:string,input:Action){
       }
       if(wasActive||input.action==="assess")await db.practiceSession.update({where:{id:s.id},data:{totalScore}});
     }
-    return {id:s.id,subject:s.subject.name,mode:s.mode,status:s.status,elapsed,paused,deadline,now:+now,
+    return {id:s.id,subject:s.subject.name,subjectSlug:s.subject.slug,mode:s.mode,status:s.status,elapsed,paused,deadline,now:+now,
       current:current.position,tasks,...(s.status==="ACTIVE"?{}:{solutions})};
   },{timeout:20000});
 }

@@ -1,5 +1,6 @@
 "use client";
-import {Sheet,Report} from "./sheet";
+import {secondaryScore} from "@/lib/exam-score";
+import {Sheet,Report,type Notes} from "./sheet";
 import {Content,Statement,Diagram} from "./content";
 import {ArrowLeft,ChevronDown,Clock3,Check,X} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
@@ -14,6 +15,7 @@ function clock(ms:number){
   return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,"0")).join(":");
 }
 export function Runner({initial}:{initial:View}){
+  const [notes]=useState<Notes>(()=>new Map());
   const [view,setView]=useState(initial);
   const [position,setPosition]=useState(initial.current);
   const [draft,setDraft]=useState<Edits>({});
@@ -146,7 +148,7 @@ export function Runner({initial}:{initial:View}){
           onClick={()=>move(t.position)}>{t.position}</button>
       })}</nav>
       <article className="overflow-hidden rounded-2xl border border-slate-200 bg-[#f7faff]">
-        <Sheet key={task.id} task={task}/>
+        <Sheet key={task.id} task={task} notes={notes}/>
         <div className="flex flex-wrap items-end justify-between gap-3 p-5 pt-2 sm:px-8 sm:pb-7">
         {task.type==="LONG_TEXT"?<>
           <p className="w-full max-w-3xl rounded-2xl border border-blue-200 bg-blue-50 px-5 py-4 leading-relaxed text-slate-700">После завершения варианта вы сможете сверить своё решение с образцом и выставить баллы.</p>
@@ -227,6 +229,7 @@ function Results({view,update}:{view:View;update:(v:View)=>void}){
   const points=tasks.reduce((sum,t)=>sum+solutions[t.id].score,0);
   const max=tasks.reduce((sum,t)=>sum+t.maxScore,0);
   const numbers=[...new Set(tasks.map(t=>t.number))].sort((a,b)=>a-b);
+  const secondary=secondaryScore(view.subjectSlug,tasks,points);
   const percent=max?Math.round(points/max*100):0;
   const columns="grid grid-cols-[1.4rem_minmax(0,1fr)_minmax(0,1.35fr)_3.5rem_4rem] sm:grid-cols-[3rem_1fr_1fr_1fr_6rem_6rem] items-center gap-1 text-center px-2 sm:px-5";
   return <section className="training-results space-y-5">
@@ -234,11 +237,13 @@ function Results({view,update}:{view:View;update:(v:View)=>void}){
     <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-7">
       <h1 className="text-xl font-bold sm:text-2xl">{view.subject}</h1>
       {view.status==="EXPIRED"&&<p>Время вышло</p>}
-      <div className="my-5 grid grid-cols-2 gap-4 tabular-nums sm:grid-cols-3">
-        <div><p className="muted text-sm">Баллы</p><strong className={"text-3xl sm:text-4xl "+scoreColor(percent)}>{points}</strong><span className="text-lg text-slate-500"> / {max}</span></div>
+      <div aria-live="polite" className={"my-5 grid grid-cols-2 gap-x-2 gap-y-4 tabular-nums "+(secondary===null?"sm:grid-cols-3":"lg:grid-cols-4")}>
+        <div><p className="muted text-sm">Первичный балл</p><strong className={"text-3xl sm:text-4xl "+scoreColor(percent)}>{points}</strong><span className="text-lg text-slate-500"> / {max}</span></div>
+        {secondary!==null&&<div><p className="muted text-sm">Вторичный балл</p><strong className={"text-3xl sm:text-4xl "+scoreColor(secondary)}>{secondary}</strong><span className="text-lg text-slate-500"> / 100</span></div>}
         <div><p className="muted text-sm">Выполнение</p><strong className="text-3xl sm:text-4xl">{percent}%</strong></div>
-        <div className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:block"><p className="muted flex items-center gap-1 text-sm"><Clock3 size={16}/>Время выполнения</p><strong className="text-lg sm:text-3xl">{clock(view.elapsed)}</strong></div>
+        <div className={secondary===null?"col-span-2 flex items-center gap-2 sm:col-span-1 sm:block":""}><p className="muted flex items-center gap-1 text-sm"><Clock3 size={16}/>Время выполнения</p><strong className="text-xl sm:text-3xl">{clock(view.elapsed)}</strong></div>
       </div>
+      {secondary!==null&&<p className="muted mb-3 text-sm">Шкала ЕГЭ-2026{pending>0?" · Предварительный результат":""}</p>}
       {pending>0&&<p className="mb-4 rounded-xl bg-blue-50 p-3 text-blue-900">Осталось проверить — {pending}. Откройте решение и выставьте баллы.</p>}
       <details className="border-t border-slate-200 pt-3 text-sm">
         <summary className="cursor-pointer text-blue-700">Подробная статистика</summary>
