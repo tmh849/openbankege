@@ -206,7 +206,7 @@ export default function Admin(){
           <p className="muted text-sm">Проверены формат и совпадения. Сверьте правильность ответов и решений самостоятельно.</p>
           <select className={control} aria-label="Просмотр задания" value={index} onChange={e=>setIndex(Number(e.target.value))}>{preview.batch.tasks.map((t,i)=><option value={i} key={t.externalId}>{i+1}. № {t.number} · {t.title} · {t.externalId}</option>)}</select>
           <Content text={task.statement} images={task.images}/>
-          <p className="break-all font-semibold text-emerald-700">Ответ — {task.answer}</p>
+          <p className="break-all font-semibold text-emerald-700">Ответ: {task.answer}</p>
           <Content text={task.solution}/>
           <label className="flex gap-2"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>Условия, ответы, решения и право публикации проверены</label>
           <Button disabled={!checked||busy} onClick={publish}>Опубликовать</Button>

@@ -239,7 +239,7 @@ function Results({view,update}:{view:View;update:(v:View)=>void}){
         <div><p className="muted text-sm">Выполнение</p><strong className="text-3xl sm:text-4xl">{percent}%</strong></div>
         <div className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:block"><p className="muted flex items-center gap-1 text-sm"><Clock3 size={16}/>Время выполнения</p><strong className="text-lg sm:text-3xl">{clock(view.elapsed)}</strong></div>
       </div>
-      {pending>0&&<p className="mb-4 rounded-xl bg-blue-50 p-3 text-blue-900">Осталось проверить — {pending}. Откройте решение стрелкой и выставьте баллы. Пока итог предварительный.</p>}
+      {pending>0&&<p className="mb-4 rounded-xl bg-blue-50 p-3 text-blue-900">Осталось проверить — {pending}. Откройте решение и выставьте баллы.</p>}
       <details className="border-t border-slate-200 pt-3 text-sm">
         <summary className="cursor-pointer text-blue-700">Подробная статистика</summary>
         <p className="py-2">Верно — {correct} · Ошибок — {wrong} · Без ответа — {empty}</p>
@@ -291,7 +291,7 @@ function Results({view,update}:{view:View;update:(v:View)=>void}){
               {open&&<Content text={result.solution}/>}
               {t.type==="LONG_TEXT"&&<fieldset className="space-y-2 rounded-xl bg-white p-3" disabled={!!saving}>
                 <legend className="font-semibold">Самопроверка · до {t.maxScore} баллов</legend>
-                <div className="break-words text-emerald-700"><Content text={"Ответ — "+result.answer}/></div>
+                <div className="break-words text-emerald-700"><Content text={"Ответ: "+result.answer}/></div>
                 <div className="flex flex-wrap gap-2">{Array.from({length:t.maxScore+1},(_,i)=>
                   <button type="button" className="size-11 rounded-xl border border-blue-200 font-semibold text-blue-800 aria-pressed:bg-blue-700 aria-pressed:text-white" key={i} aria-pressed={result.assessed&&result.score===i} onClick={()=>assess(t.id,i)}>{i}</button>)}</div>
                 <p role="status" className="text-sm">{failed===t.id?"Не удалось сохранить. Повторите выбор.":saving===t.id?"Сохраняем…":result.assessed?"Баллы сохранены. Можно изменить оценку.":"Выберите балл по критериям выше."}</p>

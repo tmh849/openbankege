@@ -92,5 +92,5 @@ export function workedSolution(statement:string,answer:string,solution:string){
   const formatted=steps.map((step,i)=>"Шаг "+(i+1)+(step.includes("\n")?". "+step:"\n"+step)).join("\n");
   const figure=solutionFigure(code==="odd1"?"median":code,k);
   const display=code==="14-0"?f`$\frac{${k}\sqrt2}{2}$`:answer;
-  return {answer:display,figure,solution:formatted+(rubric?"\nКритерии самопроверки"+rubric:"\nОтвет — "+answer)};
+  return {answer:display,figure,solution:formatted+(rubric?"\nКритерии самопроверки"+rubric:"\nОтвет: "+answer)};
 }

@@ -75,7 +75,7 @@ export function Editor({entry,setEntry,upload}:{entry:Entry;setEntry:(e:Entry)=>
       <h2 className="font-semibold">Предпросмотр · задание {entry.number}</h2>
       <Content text={entry.statement||"Введите условие"} images={entry.images.filter(v=>imagePath.safeParse(v).success)}/>
       <div className="border-t border-blue-100 pt-3 text-sm text-slate-600">После завершения тренировки</div>
-      <p className="break-all font-semibold text-emerald-700">Ответ — {entry.answer||"…"}</p>
+      <p className="break-all font-semibold text-emerald-700">Ответ: {entry.answer||"…"}</p>
       <Content text={entry.solution||"Добавьте решение"}/>
     </div>
   </>;

@@ -81,7 +81,7 @@ test("Вариант 26 показывает печатное условие и 
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
-test("Вариант 3 открывает новые разборы только после завершения",async({page})=>{
+for(const v of [3,4,5])test("Вариант "+v+" открывает новые разборы только после завершения",async({page})=>{
   test.skip(process.env.TEST_YASHCHENKO!=="1","Требуется локальный сборник");
   test.setTimeout(100000);
   const button=(name:string)=>page.getByRole("button",{name,exact:true});
@@ -93,14 +93,25 @@ test("Вариант 3 открывает новые разборы только
   await expect(chooser).toHaveCount(0);
   await button("Далее").click();
   await expect(chooser.locator("option")).toHaveCount(36);
-  await chooser.selectOption("3");
+  await chooser.selectOption(String(v));
   await button("Открыть вариант").click();
   await button("Далее").click();
   await button("Начать тренировку").click();
   const nav=page.getByRole("navigation",{name:"Задачи"});
   const number=(n:string)=>nav.getByText(n,{exact:true});
   await number("17").click();
-  await expect(page.locator("article")).toContainText("можно вписать окружность");
+  if(v===3)await expect(page.locator("article")).toContainText("можно вписать окружность");
+  await number("18").click();
+  for(const width of [320,375,1280]){
+    await page.setViewportSize({width,height:820});
+    await page.evaluate(()=>document.fonts.ready);
+    await expect.poll(()=>page.locator("article .task-formula").evaluateAll(nodes=>nodes.length>0&&nodes.every(el=>{
+      const box=el.getBoundingClientRect();
+      const p=el.parentElement!.getBoundingClientRect();
+      const bases=Array.from(el.querySelectorAll(".katex-html > .base"));
+      return box.left>=p.left-1&&box.right<=p.right+1&&bases.every((b,i)=>!i||b.getBoundingClientRect().left>=bases[i-1].getBoundingClientRect().right-1);
+    }))).toBe(true);
+  }
   const id=new URL(page.url()).searchParams.get("id");
   const sync=async()=>await (await page.request.post("/api/practice/session",{headers:{Origin:"http://127.0.0.1:3100"},data:{id,action:"sync"}})).json();
   const active=await sync();
@@ -109,7 +120,9 @@ test("Вариант 3 открывает новые разборы только
   await number("19").click();
   await button("Завершить").click();
   await page.getByRole("dialog",{name:"Не все задачи решены"}).getByRole("button",{name:"Завершить"}).click();
+  await expect(page.getByText(/Откройте решение и выставьте баллы/)).toBeVisible();
   await button("Решение задачи 17").click();
+  await expect(page.getByRole("group",{name:/Самопроверка/})).toContainText("Ответ:");
   const done=await sync();
   for(const t of done.tasks){
     const lesson=done.solutions[t.id];
@@ -117,7 +130,7 @@ test("Вариант 3 открывает новые разборы только
     if(t.number>=13)expect(lesson.solution).toContain("Учебная шкала");
     if([1,14,17].includes(t.number))expect(lesson.figure).toMatch(/^data:image\/svg/);
   }
-  await expect(page.getByText("Шаг 5. Найдём радиус через площадь")).toBeVisible();
+  if(v===3)await expect(page.getByText("Шаг 5. Найдём радиус через площадь")).toBeVisible();
   await page.getByRole("group",{name:/Самопроверка/}).getByRole("button",{name:"2",exact:true}).click();
   await expect(page.getByText("Баллы сохранены. Можно изменить оценку.")).toBeVisible();
   expect((await sync()).solutions[done.tasks[16].id].score).toBe(2);

@@ -47,13 +47,14 @@ export function Content({text,images=[]}:{text:string;images?:string[]}){
       const width=el.clientWidth;
       if(!width||last===width)return;
       last=width;
-      // KaTeX breaks at relations and operators. Scale only indivisible parts wider than a line.
-      const bases=el.querySelectorAll<HTMLElement>(".task-formula .katex-html > .base");
-      for(const b of bases)b.style.fontSize="";
-      const sizes=Array.from(bases,b=>[b,b.getBoundingClientRect().width,b.closest("td,th")?.clientWidth??width] as const);
-      for(const [b,w,max] of sizes)if(w>max-8&&max>8)b.style.fontSize=((max-8)/w)+"em";
+      // Move the entire expression to a fresh line before reducing its size.
+      const formulas=el.querySelectorAll<HTMLElement>(".task-formula");
+      for(const formula of formulas)formula.style.fontSize="";
+      const sizes=Array.from(formulas,f=>[f,f.getBoundingClientRect().width,Math.min(width,f.parentElement?.clientWidth??width)] as const);
+      for(const [f,w,max] of sizes)if(w>max-8&&max>8)f.style.fontSize=((max-8)/w)+"em";
     };
     const observer=new ResizeObserver(fit);
+    fit();
     observer.observe(el);
     void document.fonts.ready.then(()=>{last=-1;fit()});
     return ()=>observer.disconnect();
